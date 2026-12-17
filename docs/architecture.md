@@ -14,7 +14,7 @@
 | フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
-| 読み取り | バーコード・QR・OCR は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）（12 章） |
+| 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
 | 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
@@ -68,9 +68,12 @@ src/
 │  │  ├─ HomePage.vue           # Home（メニュー画面）
 │  │  ├─ HomePage.ts
 │  │  └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
-│  └─ scan/
-│     ├─ ScanPage.vue           # 読み取り画面（全業務共通。12 章）
-│     └─ ScanPage.ts
+│  ├─ scan/
+│  │  ├─ ScanPage.vue           # 読み取り画面（全業務共通。12 章）
+│  │  └─ ScanPage.ts
+│  └─ link/
+│     ├─ LinkPage.vue           # 紐づけ画面（全業務共通。12.7）
+│     └─ LinkPage.ts
 ├─ features/                    # 業務単位
 │  └─ customer/                 # 例: 顧客業務
 │     ├─ routes.ts              # この業務の 3 ルート
@@ -112,7 +115,11 @@ src/
    │  └─ engines/               # モード別の読み取り処理（今は仮実装）
    │     ├─ barcodeEngine.ts
    │     ├─ qrEngine.ts
-   │     └─ ocrEngine.ts
+   │     ├─ ocrEngine.ts
+   │     └─ rfidEngine.ts
+   ├─ link/                     # 紐づけ（12.7）
+   │  ├─ types.ts               # LinkRequest / LinkHandler
+   │  └─ linkHandlers.ts        # 業務ごとの紐づけ処理の登録先
    ├─ rules.ts
    └─ types.ts
 
@@ -131,7 +138,8 @@ src/
 /                          → App（最初の画面: アプリ名・開始ボタン等）
  └─ /home                  → Home（メニュー画面）
      └─ /customer/search        → 検索
-         ├─ /scan?modes=…       → 読み取り（バーコード／QR／OCR。結果を検索条件へ返す）
+         ├─ /scan?modes=…       → 読み取り（バーコード／QR／OCR／RFID。結果を検索条件へ返す）
+         │   └─ /link?kind=…    → 紐づけ（読み取った値を ○○ID に紐づけて登録）
          └─ /customer/list      → 一覧（カード）
              └─ /customer/:id   → 詳細
 ```
@@ -144,6 +152,7 @@ src/
 | `/<業務>/list` | `<業務>-list` | 一覧 |
 | `/<業務>/:id` | `<業務>-detail` | 詳細（表示モード／編集モードを同じ画面で切り替え） |
 | `/scan` | `scan` | 読み取り（全業務共通。パラメータはクエリで渡す。12 章） |
+| `/link` | `link` | 紐づけ（読み取った値を ○○ID に紐づけて登録。12.7） |
 
 - 画面コンポーネントは `() => import(...)` の遅延読み込み。
 - 遷移は必ず `name` 指定（`router.push({ name: 'customer-list' })`）。パス文字列の直書きはしない。
@@ -676,7 +685,8 @@ const model = defineModel<T | null>()
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
 | 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
 | 詳細（編集モード） | 変更できる項目だけ `Base〜` の入力欄に切り替え。11 章 | `PageFooter`: キャンセル・元に戻す・保存（action、保存を強調） |
-| 読み取り | モード切替（`BaseButtonToggle`）、読み取り結果の一覧（`v-list`、読み取るたびに追加）。12 章 | `PageFooter`: キャンセル・読み取り（強調）・確定（action） |
+| 読み取り | モード切替（`BaseButtonToggle`）、読み取り結果の一覧（`v-list`、読み取るたびに追加）。12 章 | `PageFooter`: キャンセル・読み取り（強調、RFID は開始／停止）・確定 または 紐づけへ（action） |
+| 紐づけ | ○○ID の入力（`BaseTextField`＋読み取りアイコン）、確認結果、紐づける値の一覧。12.7 | `PageFooter`: キャンセル・読み取りに戻る・登録（強調） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
@@ -1012,7 +1022,7 @@ export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDet
 
 ---
 
-## 12. 読み取り画面（バーコード／QR／OCR）
+## 12. 読み取り画面（バーコード／QR／OCR／RFID）と紐づけ画面
 
 ### 12.1 方針
 
@@ -1026,7 +1036,7 @@ export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDet
 
 ```ts
 // src/shared/scan/types.ts
-export type ScanMode = 'barcode' | 'qr' | 'ocr'
+export type ScanMode = 'barcode' | 'qr' | 'ocr' | 'rfid'
 
 export interface ScanRequest {
   modes: ScanMode[]          // 使えるモード。1 つならモード切替を出さない
@@ -1034,6 +1044,7 @@ export interface ScanRequest {
   multiple?: boolean         // true: 読み取るたびに一覧へ追加 / false（既定）: 1 件だけ保持し、読み直すと置き換え
   target: string             // 結果の受け取り先を識別するキー（例: 'customer-search.code'）
   title?: string             // ヘッダーのタイトル（省略時「読み取り」）
+  link?: LinkRequest         // 指定すると「確定」が「紐づけへ」になり、紐づけ画面へ進む（12.7）
 }
 
 /** 読み取り 1 件 */
@@ -1112,12 +1123,16 @@ useScanResult(SCAN_TARGET, (result) => {
 import type { ScanItem } from '../types'
 
 export interface ScanEngine {
-  /** 1 回読み取る。読み取れなかった・中止したときは null */
-  scan(): Promise<ScanItem | null>
+  /** 1 回読み取る。読み取れなかった・中止したときは null（バーコード／QR／OCR） */
+  scan?(): Promise<ScanItem | null>
+  /** 連続読み取りを始める。読み取るたびに onItem を呼ぶ（RFID） */
+  start?(onItem: (item: ScanItem) => void): Promise<void>
+  /** 連続読み取りを止める（RFID） */
+  stop?(): Promise<void>
 }
 ```
 
-- `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` がそれぞれ `ScanEngine` を実装する。`ScanPage.ts` はモードに対応するエンジンの `scan()` を呼んで、結果を一覧に足すだけ（モード別の分岐を画面に書かない）。
+- `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` / `rfidEngine.ts` がそれぞれ `ScanEngine` を実装する。`ScanPage.ts` はモードに対応するエンジンの `scan()` を呼んで、結果を一覧に足すだけ（モード別の分岐を画面に書かない）。
 - **今は仮実装**: `scan()` は 0.8 秒待ってサンプル値（例: `4901234567894`）を返す。
 
 ### 12.5 実機対応の候補（Capacitor 化のとき）
@@ -1126,8 +1141,89 @@ export interface ScanEngine {
 | --- | --- | --- |
 | バーコード／QR | `@capacitor-mlkit/barcode-scanning`（ML Kit） | 1 つのプラグインで両方に対応。ブラウザ確認用には `@zxing/browser` |
 | OCR | `@pantrist/capacitor-plugin-ml-kit-text-recognition` または `@capacitor-community/image-to-text` | ブラウザ確認用には `tesseract.js`（日本語は精度・速度に注意） |
+| RFID | 使う RFID リーダー（ハンディ端末・外付けリーダー）のメーカー SDK を、自作の Capacitor プラグインで包む | 機種が決まるまでは仮実装のみ。ブラウザでは動かない |
 
 - どれを使うかは Capacitor 化のときに実機で試して決める（未決事項）。エンジンの中だけを差し替え、画面と呼び出し方は変えない。
+
+### 12.6 RFID モード
+
+RFID も**同じ読み取り画面のモードの 1 つ**として扱う（別画面にしない）。違いは「1 回ずつ」ではなく「連続で読む」ことだけ。
+
+| 項目 | バーコード／QR／OCR | RFID |
+| --- | --- | --- |
+| フッターの「読み取り」 | 押すたびに 1 回読む | 押すと読み取り開始、もう一度押すと停止（ボタンの表示が「停止」に変わる） |
+| 結果の一覧 | 1 件ずつ追加 | 読み取り中は読めたタグが次々に追加される。**同じタグは 1 件にまとめる** |
+| 件数表示 | 「読み取り結果 n 件」 | 読み取り中は「読み取り中… n 件」と件数を大きく表示 |
+| 画面を離れるとき | — | 読み取り中なら必ず停止してから戻る |
+
+- `multiple` は RFID では常に `true` として扱う。
+- **出力（読み取り距離）の設定は任意**: 必要な業務だけ、フッターの「その他」（sheet）から 強／中／弱 を選べるようにする（`ScanRequest` に `rfidPower?: 'high' | 'middle' | 'low'` で初期値を渡せる）。
+
+### 12.7 紐づけ画面（読み取った値を ○○ID に紐づける）
+
+読み取ったタグやコードを、業務の ID（顧客ID・資産ID など、**○○ の部分は業務ごとに変わる**）に紐づけて登録する画面。読み取り画面と同じく**全業務共通の 1 画面**（`pages/link/LinkPage`、ルート `link`）にし、業務ごとの違いはパラメータと「紐づけ処理の登録」で吸収する。
+
+**流れ**
+
+```
+呼び出し元 ──openScan({ ..., link: { kind: 'customer' } })──▶ 読み取り画面
+  読み取り画面: 読み取り → 一覧に追加 → フッター「紐づけへ」
+                                         ▼
+  紐づけ画面: ○○ID を入力（または読み取り）→ 確認 → 「登録」
+                                         ▼
+  登録成功: 「紐づけました」を通知し、読み取り画面を開いた画面まで戻る
+```
+
+**画面構成**
+
+```
+┌ header: ← 顧客IDに紐づけ ─────────┐
+│ 顧客ID [C-000001        ][読取] │ ← BaseTextField。右端アイコンで ID も読み取れる
+│ 山田 太郎（確認済み）              │ ← 入力した ID の確認結果（存在しなければエラー表示）
+│ 紐づける値 3 件                    │
+│  E200 3411 B802 …   RFID     🗑 │ ← 読み取り画面から引き継いだ一覧（削除できる）
+│  …                                 │
+├ footer: キャンセル  読み取りに戻る  登録 ┤
+└──────────────────────────┘
+```
+
+| フッター項目 | 動き |
+| --- | --- |
+| キャンセル | 登録せずに、読み取り画面を開いた画面まで戻る（確認ダイアログあり） |
+| 読み取りに戻る | 読み取り画面に戻って追加で読む（一覧は引き継ぐ） |
+| 登録（強調） | ID が確認済みで、値が 1 件以上のときだけ押せる。登録 → 通知 → 呼び出し元まで戻る |
+
+**パラメータと業務ごとの処理**
+
+```ts
+// src/shared/link/types.ts
+export interface LinkRequest {
+  kind: string               // 業務の種類。linkHandlers に登録したキー（例: 'customer', 'asset'）
+  idValue?: string           // ○○ID が分かっていれば最初から入れておく
+}
+
+/** 業務ごとに 1 つ登録する紐づけ処理 */
+export interface LinkHandler {
+  idLabel: string                                    // 画面に出す ID の名前（例: '顧客ID'）→ タイトル「顧客IDに紐づけ」
+  verify(id: string): Promise<ApiResult<string>>     // ID の確認。成功なら表示名（例: '山田 太郎'）
+  save(id: string, items: ScanItem[]): Promise<ApiResult<void>>  // 紐づけの登録（業務 API 経由）
+}
+```
+
+```ts
+// src/features/customer/link.ts（業務側で登録する）
+import { registerLinkHandler } from '@/shared/link/linkHandlers'
+import { verifyCustomerId, linkCustomerTags } from './api'
+
+registerLinkHandler('customer', {
+  idLabel: '顧客ID',
+  verify: verifyCustomerId,
+  save: linkCustomerTags,
+})
+```
+
+- 紐づけ画面は `kind` から登録済みの `LinkHandler` を取り出して使うだけで、業務ごとの分岐を書かない。業務を増やすときは `features/<業務>/link.ts` を足すだけ。
+- 読み取り画面から紐づけ画面への値の受け渡しは、読み取り結果と同じ `useScanStore`（Pinia）を使う。
 
 ---
 
@@ -1290,7 +1386,8 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 - 詳細画面は 1 画面で表示モード／編集モードを切り替える（画面遷移しない）。フッターの「編集」で編集モードになり、フッターがキャンセル・元に戻す・保存に変わる。保存成功・キャンセルで表示モードに戻る。
-- バーコード・QR・OCR の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（当面は仮実装）。
+- バーコード・QR・OCR・RFID の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。RFID は押して開始／停止の連続読み取りで、重複はまとめ、出力設定は任意。読み取り処理はモード別の `.ts`（当面は仮実装）。
+- 読み取った値を ○○ID（業務ごとに変わる）に紐づける共通の紐づけ画面を置く。読み取り画面から「紐づけへ」で進み、業務ごとの ID 確認・登録処理は `LinkHandler` として登録する。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 - フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
@@ -1301,4 +1398,4 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 1. 実 API の認証方式。
 2. orval を導入する時期と、OpenAPI 定義の置き場所。
-3. 読み取りの実機用プラグイン（12.5 の候補から、Capacitor 化のときに実機で選ぶ）。
+3. 読み取りの実機用プラグイン（12.5 の候補から、Capacitor 化のときに実機で選ぶ）。RFID はリーダーの機種。
