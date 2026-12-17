@@ -11,6 +11,7 @@
 | スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
 | レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer の 3 スロット）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
+| 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
 | 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（11 章） |
@@ -66,7 +67,7 @@ src/
 ├─ features/                    # 業務単位
 │  └─ customer/                 # 例: 顧客業務
 │     ├─ routes.ts              # この業務の 3 ルート
-│     ├─ types.ts               # 検索条件・一覧行・詳細の型
+│     ├─ types.ts               # 画面用入力インターフェース（XxxInput）・画面表示用データインターフェース（XxxView）
 │     ├─ api.ts                 # 業務 API（callApi 経由で通信用メソッドを呼び、画面用の型に変換）
 │     ├─ store.ts               # useCustomerStore（Pinia）
 │     ├─ search/
@@ -316,10 +317,79 @@ export function useXxxPage(props?: Props) {
 
 ---
 
+### 5.3 画面の型（画面用入力インターフェース／画面表示用データインターフェース）
+
+画面で扱うデータは、**入力か表示か**で型を分ける。どちらも `features/<業務>/types.ts` に置く。
+
+| 種類 | 名前 | 用途 | 例 |
+| --- | --- | --- | --- |
+| 画面用入力インターフェース | `<業務><画面>Input` | 画面の入力項目（`v-model` で結び付けるもの） | `CustomerSearchInput`（検索条件）、`CustomerEditInput`（編集） |
+| 画面表示用データインターフェース | `<業務><画面/単位>View` | 画面に表示するデータ | `CustomerListItemView`（一覧カード 1 件）、`CustomerDetailView`（詳細） |
+
+**画面用入力インターフェース（Input）のルール**
+
+- 入力項目と 1 対 1。項目はすべて必須（`?` を付けない）にし、未入力は文字列なら `''`、選択系なら `null` で表す。
+- 初期値は `create<型名>()` 関数で作る（クリアやストアの `reset()` でも使う）。
+- 通信用の型（`Dto` / `Params`）を直接 `v-model` に結び付けない。
+
+**画面表示用データインターフェース（View）のルール**
+
+- 画面にそのまま出せる形にする。日付・金額・区分名などの整形、未設定時の `'-'` は **View に変換する時点で済ませ**、テンプレートや画面 `.ts` で整形しない。
+- 画面から書き換えないので `readonly` を付ける。
+- 一覧カード（`CardList`）の `items` と表示項目定義（`CardField<T>`）の `T` には View を使う。
+
+**変換の場所**
+
+```
+画面（Input） ──業務 API で変換──▶ 通信用の型（Params / Dto）
+画面（View）  ◀──業務 API で変換── 通信用の型（Response / Dto）
+```
+
+変換は業務 API（`features/<業務>/api.ts`）だけで行う。画面 `.ts` とストアは Input / View だけを扱い、通信用の型を import しない。
+
+```ts
+// src/features/customer/types.ts
+
+/** 画面用入力インターフェース: 顧客検索画面の入力項目 */
+export interface CustomerSearchInput {
+  name: string
+  kana: string
+  area: string | null
+  activeOnly: boolean
+}
+
+export const createCustomerSearchInput = (): CustomerSearchInput => ({
+  name: '',
+  kana: '',
+  area: null,
+  activeOnly: false,
+})
+
+/** 画面表示用データインターフェース: 顧客一覧のカード 1 件 */
+export interface CustomerListItemView {
+  readonly id: string
+  readonly name: string
+  readonly kana: string
+  readonly area: string
+  readonly phone: string       // 未設定は '-'
+  readonly lastVisit: string   // 'YYYY/MM/DD'、未設定は '-'
+}
+
+/** 画面表示用データインターフェース: 顧客詳細 */
+export interface CustomerDetailView {
+  readonly id: string
+  readonly name: string
+  readonly kana: string
+  readonly address: string
+  readonly phone: string
+  readonly statusLabel: string // 区分コードではなく表示名（例: '取引中'）
+}
+```
+
 ## 6. 状態管理（Pinia）
 
 - 業務ごとに 1 ストア（`features/<業務>/store.ts`、`use<業務>Store`）。Setup Store 形式で書く。
-- ストアに持つもの: **検索条件、検索結果（一覧）、選択中の詳細**。
+- ストアに持つもの: **検索条件（Input）、検索結果（View の配列）、選択中の詳細（View）**。
   → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない（Android アプリらしい挙動）。
 - 画面ローカルな状態（ダイアログ開閉、フォームのバリデーション状態など）は画面の `.ts` の `ref` で持つ。
 - メニューから業務に入り直したときは `store.$reset()` 相当の `reset()` で初期化する。
@@ -328,14 +398,12 @@ export function useXxxPage(props?: Props) {
 // src/features/customer/store.ts
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { CustomerCondition, CustomerRow } from './types'
+import { createCustomerSearchInput, type CustomerSearchInput, type CustomerListItemView } from './types'
 import { searchCustomers } from './api'
 
-const emptyCondition = (): CustomerCondition => ({ name: '', kana: '', area: null, activeOnly: false })
-
 export const useCustomerStore = defineStore('customer', () => {
-  const condition = ref<CustomerCondition>(emptyCondition())
-  const rows = ref<CustomerRow[]>([])
+  const condition = ref<CustomerSearchInput>(createCustomerSearchInput())
+  const rows = ref<CustomerListItemView[]>([])
   const loading = ref(false)
 
   async function search() {
@@ -350,7 +418,7 @@ export const useCustomerStore = defineStore('customer', () => {
   }
 
   function reset() {
-    condition.value = emptyCondition()
+    condition.value = createCustomerSearchInput()
     rows.value = []
   }
 
@@ -374,7 +442,9 @@ export const useCustomerStore = defineStore('customer', () => {
 | ストア | `use<業務>Store` / id は業務名 | `useCustomerStore` / `'customer'` |
 | ルート name | `<業務>-<画面種別>`（kebab-case） | `customer-search` |
 | URL | 業務名は kebab-case 英小文字 | `/customer/search` |
-| 型 | PascalCase。検索条件 `XxxCondition`、一覧行 `XxxRow`、詳細 `XxxDetail` | `CustomerRow` |
+| 画面用入力インターフェース | `<業務><画面>Input`、初期値は `create<型名>()` | `CustomerSearchInput` |
+| 画面表示用データインターフェース | `<業務><画面/単位>View` | `CustomerListItemView`, `CustomerDetailView` |
+| 通信用の型 | `XxxDto` / `XxxParams` / `XxxResponse`（`api/client/model.ts`） | `CustomerDto` |
 | イベントハンドラ | `on` + 動作 | `onSearch`, `onRowClick` |
 | フォルダ | kebab-case | `features/order-entry/` |
 
@@ -483,6 +553,7 @@ const model = defineModel<T | null>()
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
 | 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `BaseButton`「クリア」「検索」 |
+| 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。10 章） | 件数表示 |
 | 詳細 | `v-card` + `v-list`（項目名: 値） | `BaseButton`「編集」等（必要に応じて） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
@@ -584,14 +655,14 @@ export interface CardField<T> {
 ```ts
 // src/features/customer/list/listFields.ts
 import type { CardField } from '@/components/CardList'
-import type { CustomerRow } from '../types'
+import type { CustomerListItemView } from '../types'
 
-export const customerListFields: CardField<CustomerRow>[] = [
+export const customerListFields: CardField<CustomerListItemView>[] = [
   { key: 'name', label: '氏名', role: 'title' },
   { key: 'kana', label: 'カナ', role: 'subtitle' },
   { key: 'area', label: '地域' },
   { key: 'phone', label: '電話番号' },
-  { key: 'lastVisit', label: '最終来店日', format: (v) => (v ? String(v).replaceAll('-', '/') : '-') },
+  { key: 'lastVisit', label: '最終来店日' },   // 表示用の整形は View への変換時に済ませる
 ]
 ```
 
@@ -649,13 +720,13 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomerStore } from '../store'
 import { customerListFields } from './listFields'
-import type { CustomerRow } from '../types'
+import type { CustomerListItemView } from '../types'
 
 export function useCustomerListPage() {
   const router = useRouter()
   const { rows } = storeToRefs(useCustomerStore())
 
-  function onSelect(item: CustomerRow) {
+  function onSelect(item: CustomerListItemView) {
     router.push({ name: 'customer-detail', params: { id: item.id } })
   }
 
@@ -768,9 +839,9 @@ export async function callApi<T>(
 import { callApi, type ApiResult } from '@/shared/api/callApi'
 import { getCustomers } from '@/api/client/customer'
 import type { CustomerDto } from '@/api/client/model'
-import type { CustomerCondition, CustomerRow } from './types'
+import type { CustomerSearchInput, CustomerListItemView } from './types'
 
-export async function searchCustomers(cond: CustomerCondition): Promise<ApiResult<CustomerRow[]>> {
+export async function searchCustomers(cond: CustomerSearchInput): Promise<ApiResult<CustomerListItemView[]>> {
   const result = await callApi(() =>
     getCustomers({
       name: cond.name || undefined,
@@ -780,16 +851,23 @@ export async function searchCustomers(cond: CustomerCondition): Promise<ApiResul
     }),
   )
   if (!result.ok) return result
-  return { ok: true, data: result.data.items.map(toRow) }
+  return { ok: true, data: result.data.items.map(toListItemView) }
 }
 
-// レスポンスの型 → 画面用の型。項目名の違いや表示用の整形はここで吸収する
-function toRow(dto: CustomerDto): CustomerRow {
-  return { id: dto.id, name: dto.name, kana: dto.kana, area: dto.area, phone: dto.phone ?? '', lastVisit: dto.lastVisitDate ?? null }
+// レスポンスの型 → 画面表示用データ。項目名の違いや表示用の整形はここで吸収する
+function toListItemView(dto: CustomerDto): CustomerListItemView {
+  return {
+    id: dto.id,
+    name: dto.name,
+    kana: dto.kana,
+    area: dto.area,
+    phone: dto.phone ?? '-',
+    lastVisit: dto.lastVisitDate ? dto.lastVisitDate.replaceAll('-', '/') : '-',
+  }
 }
 ```
 
-- 画面用の型（`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信側が orval 生成物に変わっても、画面側を直さずに済むようにするため。
+- 画面の型（`XxxInput` / `XxxView`、`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信側が orval 生成物に変わっても、画面側を直さずに済むようにするため（5.3）。
 
 ### 11.6 将来 orval を導入するとき
 
@@ -815,6 +893,7 @@ function toRow(dto: CustomerDto): CustomerRow {
 - 最終的には Capacitor でネイティブアプリ化する。当面は画面レイアウトのみ、スマホサイズで作る。
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
+- 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
 - 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
