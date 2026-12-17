@@ -79,7 +79,8 @@ src/
 │     ├─ routes.ts              # この業務の 3 ルート
 │     ├─ types.ts               # 画面用入力インターフェース（XxxInput）・画面表示用データインターフェース（XxxView）
 │     ├─ api.ts                 # 業務 API（callApi 経由で通信用メソッドを呼び、画面用の型に変換）
-│     ├─ store.ts               # useCustomerStore（Pinia）
+│     ├─ store.ts               # useCustomerStore（Pinia。データ置き場のみ。6 章）
+│     ├─ index.ts               # registerFeatureReset など業務の登録（6.4）
 │     ├─ search/
 │     │  ├─ CustomerSearchPage.vue
 │     │  └─ CustomerSearchPage.ts
@@ -200,20 +201,20 @@ export const customerRoutes: RouteRecordRaw[] = [
     path: '/customer/search',
     name: 'customer-search',
     component: () => import('./search/CustomerSearchPage.vue'),
-    meta: { title: '顧客検索', parent: 'home' },
+    meta: { feature: 'customer', title: '顧客検索', parent: 'home' },
   },
   {
     path: '/customer/list',
     name: 'customer-list',
     component: () => import('./list/CustomerListPage.vue'),
-    meta: { title: '顧客一覧', parent: 'customer-search' },
+    meta: { feature: 'customer', title: '顧客一覧', parent: 'customer-search' },
   },
   {
     path: '/customer/:id',
     name: 'customer-detail',
     component: () => import('./detail/CustomerDetailPage.vue'),
     props: true,
-    meta: { title: '顧客詳細', parent: 'customer-list' },
+    meta: { feature: 'customer', title: '顧客詳細', parent: 'customer-list' },
   },
 ]
 ```
@@ -509,6 +510,9 @@ export interface CustomerSearchInput {
   kana: string
   area: string | null
   activeOnly: boolean
+  lastVisitFrom: string      // 詳細条件
+  lastVisitTo: string
+  staff: string | null
 }
 
 export const createCustomerSearchInput = (): CustomerSearchInput => ({
@@ -517,6 +521,9 @@ export const createCustomerSearchInput = (): CustomerSearchInput => ({
   kana: '',
   area: null,
   activeOnly: false,
+  lastVisitFrom: '',
+  lastVisitTo: '',
+  staff: null,
 })
 
 /** 画面表示用データインターフェース: 顧客一覧のカード 1 件 */
@@ -545,45 +552,118 @@ export interface CustomerDetailView {
 }
 ```
 
-## 6. 状態管理（Pinia）
+## 6. 状態管理とロジックの置き場所
 
-- 業務ごとに 1 ストア（`features/<業務>/store.ts`、`use<業務>Store`）。Setup Store 形式で書く。
-- ストアに持つもの: **検索条件（Input）、検索結果（View の配列）、選択中の詳細（View）**。
-  → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない（Android アプリらしい挙動）。
-- 画面ローカルな状態（ダイアログ開閉、フォームのバリデーション状態など）は画面の `.ts` の `ref` で持つ。
-- メニューから業務に入り直したときは `store.$reset()` 相当の `reset()` で初期化する。
+### 6.1 役割分担（誰が何を持つか）
+
+| 層 | 持つもの・やること | やらないこと |
+| --- | --- | --- |
+| **ストア**（`features/<業務>/store.ts`） | データの置き場所だけ。state ＋ 単純な getter／setter ＋ `reset()` | 通信、入力チェック、活性判定、型変換などのロジック |
+| **画面ロジック**（画面の `.ts`、親） | 入力チェック、活性／表示の条件、画面遷移、業務ロジックの呼び出しと結果のストアへのセット | 通信の直接呼び出し、レスポンスの型変換 |
+| **業務ロジック**（`features/<業務>/api.ts`） | 通信（`callApi` 経由）、Input → リクエスト・レスポンス → View の変換、業務ルールの計算 | 画面の状態やストアの操作 |
+| **子コンポーネント**（`Base〜`、`CardList`、画面の部分部品） | 親から props で受けて表示し、変更は `v-model`／`emit` で親に返す | 状態やロジックを持つこと |
+
+「変わったロジック」は必ず画面ロジックか業務ロジックに書き、ストアと子コンポーネントには書かない。
+
+### 6.2 ストアはデータ置き場
+
+- 業務ごとに 1 ストア（`use<業務>Store`、Setup Store 形式）。
+- 持つもの: **検索条件（Input）、アコーディオンの開閉状態、検索結果（View の配列）、選択中の詳細（View）** など、画面をまたいで残したいデータ。
+  → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない。
+- getter はそのまま読むだけ（加工が要るなら画面ロジックの `computed` で）。setter は値を入れるだけの `setXxx()`。
+- `reset()` は全項目を初期値に戻す。初期値は `createXxxInput()` など型ファイルの初期値関数を使う。
+- 画面の中だけで使う一時的な状態（ダイアログの開閉、詳細の編集中の値など）はストアに入れず、画面の `.ts` の `ref` で持つ。
 
 ```ts
 // src/features/customer/store.ts
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { createCustomerSearchInput, type CustomerSearchInput, type CustomerListItemView } from './types'
-import { searchCustomers } from './api'
+import {
+  createCustomerSearchInput,
+  type CustomerSearchInput, type CustomerListItemView, type CustomerDetailView,
+} from './types'
 
 export const useCustomerStore = defineStore('customer', () => {
-  const condition = ref<CustomerSearchInput>(createCustomerSearchInput())
-  const rows = ref<CustomerListItemView[]>([])
-  const loading = ref(false)
+  // state
+  const searchInput = ref<CustomerSearchInput>(createCustomerSearchInput())   // 検索条件（v-model で直接使う）
+  const openGroups = ref<string[]>(['basic'])                               // 検索条件のアコーディオン
+  const listItems = ref<CustomerListItemView[]>([])                         // 検索結果
+  const detail = ref<CustomerDetailView | null>(null)                       // 選択中の詳細
 
-  async function search() {
-    loading.value = true
-    try {
-      const result = await searchCustomers(condition.value)
-      if (result.ok) rows.value = result.data
-      return result.ok
-    } finally {
-      loading.value = false
-    }
-  }
+  // setter（値を入れるだけ）
+  function setListItems(items: CustomerListItemView[]) { listItems.value = items }
+  function setDetail(view: CustomerDetailView | null) { detail.value = view }
+  function clearSearchInput() { searchInput.value = createCustomerSearchInput() }
 
+  // 別機能へ移るときに呼ぶ（6.4）
   function reset() {
-    condition.value = createCustomerSearchInput()
-    rows.value = []
+    searchInput.value = createCustomerSearchInput()
+    openGroups.value = ['basic']
+    listItems.value = []
+    detail.value = null
   }
 
-  return { condition, rows, loading, search, reset }
+  return { searchInput, openGroups, listItems, detail, setListItems, setDetail, clearSearchInput, reset }
 })
 ```
+
+### 6.3 入力条件はストアの Input をそのまま v-model に使う
+
+ストアに保持する入力条件は、**画面側で別の model を作らない**。`storeToRefs()` でストアの Input を取り出し、そのまま `v-model` に結び付ける（入力した瞬間にストアへ入る）。
+
+```ts
+// 画面の .ts（親）
+const store = useCustomerStore()
+const { searchInput } = storeToRefs(store)          // これが入力欄の model
+```
+
+```vue
+<BaseTextField v-model="searchInput.name" label="氏名" />
+```
+
+- 画面側に model のコピーを作ると「どちらが最新か」の同期処理が要るため作らない。
+- 「入力をキャンセルしたら元に戻す」必要がある入力（詳細の編集など）だけは、画面の `ref` に作業用コピーを持ち、確定したときにストア（または業務ロジック）へ渡す（11 章）。
+
+### 6.4 別機能へ移るときのクリア
+
+業務（機能）を離れるときに、その業務のストアを `reset()` する。
+
+- 各ルートの `meta.feature` に業務名を書く（`'customer'` など）。読み取り・紐づけなどの共通画面は `meta.common: true` とし、業務を離れたとは見なさない。
+- 業務側は `registerFeatureReset('customer', () => useCustomerStore().reset())` を登録しておく（`features/<業務>/index.ts`）。
+- `router.beforeEach` で「移動前の業務」と「移動先の業務」が違えば、移動前の業務の reset を呼ぶ（共通画面への移動・共通画面からの戻りは除く）。
+- これで「Home に戻って別の業務を開いたら前の条件が消えている」「顧客業務の中で検索⇔一覧⇔詳細を行き来しても条件は残る」の両方を満たす。
+
+```ts
+// src/router/featureReset.ts（イメージ）
+const resets = new Map<string, () => void>()
+export function registerFeatureReset(feature: string, reset: () => void) { resets.set(feature, reset) }
+
+router.beforeEach((to, from) => {
+  if (to.meta.common || from.meta.common) return
+  const prev = from.meta.feature as string | undefined
+  if (prev && prev !== to.meta.feature) resets.get(prev)?.()
+})
+```
+
+### 6.5 親子コンポーネントの受け渡し
+
+- **画面の `.ts`（親）が、Input・View・活性条件をすべて管理する**。子コンポーネントは状態を持たず、props で受け取って表示し、変更は `v-model`（`defineModel`）か `emit` で返すだけにする。
+- 活性／表示の条件は親の `computed` で作って子に渡す。子の中で「この条件なら無効」のような判定をしない。
+
+```ts
+// 画面の .ts（親）: 活性条件をまとめて computed で持つ
+const fieldState = computed(() => ({
+  staff: { disabled: !searchInput.value.activeOnly },          // 取引中のみのときだけ担当者を選べる
+  search: { disabled: isEmptyCondition(searchInput.value) },   // 条件が空なら検索できない
+}))
+```
+
+```vue
+<!-- 子には props で渡すだけ -->
+<BaseSelect v-model="searchInput.staff" label="担当者" :options="staffs" :disabled="fieldState.staff.disabled" />
+```
+
+- 画面を部分部品に分ける場合（例: `CustomerSearchForm.vue`）も同じで、親から `v-model:input` と `field-state` を渡し、部品の中ではロジックを書かない。
 
 ---
 
@@ -635,6 +715,8 @@ export const useCustomerStore = defineStore('customer', () => {
 | `BaseAutocomplete` | `v-autocomplete` | `options` | 入力補完付きプルダウン（選択肢が多い） |
 | `BaseTextField` | `v-text-field` | `label`, `rules` | 1 行入力 |
 | `BaseTextarea` | `v-textarea` | `label` | 複数行入力 |
+| `BaseAccordion` | `v-expansion-panels` | `v-model`（開いているパネル） | 検索条件のグループの入れ物（9.1） |
+| `BaseAccordionPanel` | `v-expansion-panel` | `title`, `value`, `filledCount` | 検索条件の 1 グループ。閉じていても入力済みの件数を見出しに出す |
 | `BaseConfirmDialog` | `v-dialog` + `v-card` | `title`, `message` | 確認ダイアログ |
 | `BaseSnackbar` | `v-snackbar` | `type: 'success' \| 'error'` | 通知 |
 
@@ -711,7 +793,7 @@ const model = defineModel<T | null>()
 | --- | --- | --- |
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
+| 検索 | `v-form` + 条件グループごとの `BaseAccordionPanel`（9.1）+ `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
 | 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
@@ -726,27 +808,74 @@ const model = defineModel<T | null>()
 
 ## 9. サンプル雛形（顧客業務の検索画面）
 
+### 9.1 検索条件のグループ化（アコーディオン）
+
+検索条件は**一定数ごとのグループに分け、グループ単位でアコーディオン（`BaseAccordion` / `BaseAccordionPanel`）で開閉できる**ようにする。スマホの縦画面で条件が長くなりすぎないようにするため。
+
+- 1 グループは**4 項目まで**を目安にする。4 項目以下の検索画面はグループ化しない（アコーディオンを出さない）。
+- 最初のグループ（よく使う条件）は**初期状態で開く**。2 つ目以降は閉じておく。複数のグループを同時に開いてよい。
+- 閉じているグループに入力済みの条件があるときは、見出しに「**2 件入力中**」のように件数を出す（隠れた条件で絞り込まれていることに気づけるように）。
+- どのグループを開いているかはストアに持ち、一覧から戻ってきたときも同じ開閉状態にする。
+- 「クリア」は閉じているグループも含めて全条件を消す。
+- 閉じたグループの入力欄も入力チェックの対象にする（`eager` を付けて描画しておく）。チェックで NG があったら、そのグループを開いて知らせる。
+
+グループの定義は画面の `.ts` に配列で書き、どの項目がどのグループかを 1 か所で分かるようにする。
+
+```ts
+// src/features/customer/search/CustomerSearchPage.ts（抜粋）
+import type { CustomerSearchInput } from '../types'
+
+/** 検索条件のグループ定義（4 項目まで／グループ） */
+export const conditionGroups = [
+  { value: 'basic', title: '基本条件', keys: ['code', 'name', 'kana', 'area'] },
+  { value: 'detail', title: '詳細条件', keys: ['activeOnly', 'lastVisitFrom', 'lastVisitTo', 'staff'] },
+] as const satisfies readonly { value: string; title: string; keys: readonly (keyof CustomerSearchInput)[] }[]
+
+// 開いているグループ（ストアに持つ。初期値は最初のグループだけ）
+const { openGroups } = storeToRefs(store)          // ストアの state（初期値 ['basic']）
+
+// グループごとの入力済み件数（閉じた見出しに出す）
+const filledCounts = computed(() =>
+  Object.fromEntries(conditionGroups.map((g) => [g.value, g.keys.filter((k) => isFilled(condition.value[k])).length])),
+)
+```
+
+---
+
+
 ```vue
 <!-- src/features/customer/search/CustomerSearchPage.vue -->
 <script setup lang="ts">
 import PageLayout from '@/layouts/PageLayout.vue'
+import BaseAccordion from '@/components/base/BaseAccordion.vue'
+import BaseAccordionPanel from '@/components/base/BaseAccordionPanel.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
-const { form, condition, areas, rules, onSearch, onScanCode, loading, footerItems } = useCustomerSearchPage()
+const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearch, onScanCode, loading, footerItems } =
+  useCustomerSearchPage()
 </script>
 
 <template>
   <PageLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
-      <BaseTextField v-model="condition.code" label="顧客コード"
-        append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
-      <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
-      <BaseTextField v-model="condition.kana" label="カナ" />
-      <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
-      <BaseSwitch v-model="condition.activeOnly" label="取引中のみ" />
+      <BaseAccordion v-model="openGroups" multiple>
+        <BaseAccordionPanel value="basic" title="基本条件" :filled-count="filledCounts.basic">
+          <BaseTextField v-model="condition.code" label="顧客コード"
+            append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
+          <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
+          <BaseTextField v-model="condition.kana" label="カナ" />
+          <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
+        </BaseAccordionPanel>
+        <BaseAccordionPanel value="detail" title="詳細条件" :filled-count="filledCounts.detail">
+          <BaseSwitch v-model="condition.activeOnly" label="取引中のみ" />
+          <BaseTextField v-model="condition.lastVisitFrom" label="最終来店日（から）" />
+          <BaseTextField v-model="condition.lastVisitTo" label="最終来店日（まで）" />
+          <BaseSelect v-model="condition.staff" label="担当者" :options="staffs" clearable />
+        </BaseAccordionPanel>
+      </BaseAccordion>
     </v-form>
   </PageLayout>
 </template>
@@ -761,13 +890,15 @@ import type { VForm } from 'vuetify/components'
 import type { FooterItem } from '@/layouts/PageFooter'
 import { homeItem } from '@/layouts/footerPresets'
 import { useCustomerStore } from '../store'
+import { searchCustomers } from '../api'
 import { rules } from '@/shared/rules'
 
 export function useCustomerSearchPage() {
   // 1. 依存
   const router = useRouter()
   const store = useCustomerStore()
-  const { condition, loading } = storeToRefs(store)
+  const { searchInput: condition, openGroups } = storeToRefs(store)   // 入力条件はストアの Input をそのまま使う
+  const loading = ref(false)
 
   // 2. 状態
   const form = ref<VForm>()
@@ -775,14 +906,18 @@ export function useCustomerSearchPage() {
 
   // 4. 関数
   function onClear() {
-    store.reset()
+    store.clearSearchInput()
   }
 
   async function onSearch() {
-    const { valid } = (await form.value?.validate()) ?? { valid: false }
+    const { valid } = (await form.value?.validate()) ?? { valid: false }   // 入力チェックは画面ロジック
     if (!valid) return
-    const ok = await store.search()
-    if (ok) router.push({ name: 'customer-list' })
+    loading.value = true
+    const result = await searchCustomers(condition.value)                   // 通信・型変換は業務ロジック
+    loading.value = false
+    if (!result.ok) return
+    store.setListItems(result.data)                                         // 結果はストアにセットするだけ
+    router.push({ name: 'customer-list' })
   }
 
   // フッター項目（onClear / onSearch を参照するので関数の後に置く）
@@ -793,7 +928,7 @@ export function useCustomerSearchPage() {
   ])
 
   // 6. return
-  return { form, condition, areas, rules, onSearch, loading, footerItems }
+  return { form, condition, openGroups, areas, rules, onSearch, loading, footerItems }
 }
 ```
 
@@ -890,7 +1025,7 @@ import { homeItem } from '@/layouts/footerPresets'
 
 export function useCustomerListPage() {
   const router = useRouter()
-  const { rows } = storeToRefs(useCustomerStore())
+  const { listItems: rows } = storeToRefs(useCustomerStore())
 
   const footerItems: FooterItem[] = [
     homeItem,
@@ -961,12 +1096,15 @@ import type { FooterItem } from '@/layouts/PageFooter'
 import { homeItem } from '@/layouts/footerPresets'
 import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import { useConfirm } from '@/composables/useConfirm'
+import { useNotify } from '@/composables/useNotify'
 import { useCustomerStore } from '../store'
+import { getCustomerDetail, saveCustomerDetail } from '../api'
 import { createCustomerDetailInput, type CustomerDetailInput } from '../types'
 
 export function useCustomerDetailPage(props: { id: string }) {
   const store = useCustomerStore()
   const confirm = useConfirm()                      // BaseConfirmDialog を開いて結果を返す
+  const notify = useNotify()                        // BaseSnackbar で通知
 
   const mode = ref<'view' | 'edit'>('view')
   const form = ref<VForm>()
@@ -999,9 +1137,12 @@ export function useCustomerDetailPage(props: { id: string }) {
     const { valid } = (await form.value?.validate()) ?? { valid: false }
     if (!valid || !input.value) return
     saving.value = true
-    const ok = await store.save(props.id, input.value)   // 成功時は store.detail が更新され、通知も出る
+    const result = await saveCustomerDetail(props.id, input.value)   // 業務ロジック（通信・型変換）
     saving.value = false
-    if (ok) mode.value = 'view'                           // 失敗時は入力を残して編集モードのまま
+    if (!result.ok) return                                // 失敗時は入力を残して編集モードのまま
+    store.setDetail(result.data)                          // 更新後の View をストアにセット
+    notify.success('保存しました')
+    mode.value = 'view'
   }
 
   useLeaveGuard(isDirty)                              // 編集中に変更ありで画面を離れるときに確認
@@ -1022,7 +1163,10 @@ export function useCustomerDetailPage(props: { id: string }) {
         ],
   )
 
-  onMounted(() => store.loadDetail(props.id))
+  onMounted(async () => {
+    const result = await getCustomerDetail(props.id)
+    if (result.ok) store.setDetail(result.data)
+  })
 
   return { form, view, input, isEditing, title, footerItems }
 }
@@ -1265,16 +1409,14 @@ registerLinkHandler('customer', {
 - 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
 - 通信用メソッドの呼び出しは、**業務共通の通信ロジック `callApi()`** で包む。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
 - 通信用メソッドは将来 orval で自動生成するクライアントに置き換える前提。**このプロジェクトではまだ orval を導入せず**、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
-- 画面 `.ts` とストアは通信用メソッドを import しない。
+- 画面 `.ts` とストアは通信用メソッドを import しない。業務 API を呼ぶのは画面 `.ts` で、結果をストアにセットする。
 
 ### 13.2 呼び出しの層
 
 ```
-画面 .ts（useXxxPage）
-  ↓ 画面用の型だけを扱う
-業務ストア（features/<業務>/store.ts）
-  ↓
-業務 API（features/<業務>/api.ts）        … 条件 → リクエスト、レスポンス → 画面用の型 の変換
+画面 .ts（useXxxPage）= 画面ロジック       … 入力チェック・活性判定。結果を業務ストアにセット
+  ↓ 画面用の型（Input / View）だけを扱う          （業務ストア = データ置き場。通信しない）
+業務 API（features/<業務>/api.ts）= 業務ロジック … 条件 → リクエスト、レスポンス → 画面用の型 の変換
   ↓ callApi(() => 通信用メソッド(...))
 業務共通の通信ロジック（shared/api/callApi.ts） … ローディング、エラー通知、結果を { ok, data } / { ok, error } で返す
   ↓
@@ -1283,8 +1425,8 @@ registerLinkHandler('customer', {
 
 | 層 | import してよいもの |
 | --- | --- |
-| 画面 `.ts` | 業務ストア、`features/<業務>/types.ts` |
-| 業務ストア | 業務 API、`types.ts` |
+| 画面 `.ts` | 業務ストア、業務 API、`features/<業務>/types.ts` |
+| 業務ストア | `types.ts` だけ（業務 API も通信も呼ばない） |
 | 業務 API | `callApi`、通信用メソッド、通信用の型、`types.ts` |
 | `callApi` | 通信用メソッドには依存しない（全業務共通） |
 
@@ -1415,6 +1557,8 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 最終的には Capacitor でネイティブアプリ化する。当面は画面レイアウトのみ、スマホサイズで作る。
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
+- 検索条件は 4 項目程度ごとのグループに分け、アコーディオン（`BaseAccordion`）で開閉できるようにする。最初のグループは開いておき、閉じたグループは入力済み件数を見出しに出す。
+- 状態はストア（データ置き場: state・getter/setter・reset のみ）、入力チェック・活性判定は画面ロジック、通信・型変換は業務ロジックに置く。入力条件はストアの Input をそのまま v-model に使い、別機能へ移るときに reset する。子コンポーネントは props／v-model で受け渡すだけで状態を持たない。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 - 詳細画面は 1 画面で表示モード／編集モードを切り替える（画面遷移しない）。フッターの「編集」で編集モードになり、フッターがキャンセル・元に戻す・保存に変わる。保存成功・キャンセルで表示モードに戻る。
 - バーコード・QR・OCR・RFID の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。RFID は押して開始／停止の連続読み取りで、重複はまとめ、出力設定は任意。読み取り処理はモード別の `.ts`（当面は仮実装）。
