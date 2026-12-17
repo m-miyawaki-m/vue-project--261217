@@ -6,9 +6,11 @@
 | --- | --- |
 | 基盤 | Vite + Vue 3（`<script setup lang="ts">`）+ Vuetify 3（3.13 系に固定）+ TypeScript |
 | UI 部品 | **Vuetify のコンポーネントのみ**。独自 CSS・他 UI ライブラリは原則禁止（Vuetify のユーティリティクラスで調整） |
-| 画面遷移 | `App → Home → Menu → 業務（検索 → 一覧 → 詳細）`。vue-router で業務ごとに 3 ルート |
+| 画面遷移 | `App（起動画面）→ Home（メニュー）→ 業務（検索 → 一覧 → 詳細）`。vue-router（Capacitor 前提で hash 履歴） |
+| 画面サイズ | スマホ縦画面（幅 360〜430px）を基準に作る。PC で開いても幅 430px に固定して中央表示 |
 | スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
 | レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer の 3 スロット）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
+| 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
 | API | `fetch` の薄いラッパー＋業務ごとの `api.ts`。モックに差し替え可能な形 |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
@@ -43,7 +45,7 @@
 ```
 src/
 ├─ main.ts                      # createApp + vuetify + router + pinia
-├─ App.vue                      # <v-app><router-view/></v-app> のみ
+├─ App.vue                      # <v-app> + <router-view/>（幅 430px 固定のみ）
 ├─ plugins/
 │  └─ vuetify.ts                # テーマ・既定値(defaults)・アイコン設定
 ├─ router/
@@ -53,12 +55,12 @@ src/
 │  ├─ PageLayout.vue            # header / main / footer を持つ共通レイアウト
 │  └─ PageLayout.ts             # usePageLayout()（戻る処理など）
 ├─ pages/                       # 業務に属さない画面
-│  ├─ home/
-│  │  ├─ HomePage.vue
-│  │  └─ HomePage.ts
-│  └─ menu/
-│     ├─ MenuPage.vue
-│     ├─ MenuPage.ts
+│  ├─ start/
+│  │  ├─ AppStartPage.vue       # App（最初の画面）
+│  │  └─ AppStartPage.ts
+│  └─ home/
+│     ├─ HomePage.vue           # Home（メニュー画面）
+│     ├─ HomePage.ts
 │     └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
 ├─ features/                    # 業務単位
 │  └─ customer/                 # 例: 顧客業務
@@ -71,11 +73,14 @@ src/
 │     │  └─ CustomerSearchPage.ts
 │     ├─ list/
 │     │  ├─ CustomerListPage.vue
-│     │  └─ CustomerListPage.ts
+│     │  ├─ CustomerListPage.ts
+│     │  └─ listFields.ts       # 一覧カードに出す項目の定義
 │     └─ detail/
 │        ├─ CustomerDetailPage.vue
 │        └─ CustomerDetailPage.ts
 ├─ components/                  # 複数画面で使う部品（Vuetify の組み合わせのみ）
+│  ├─ CardList.vue              # カード型一覧（全業務の一覧画面で使う）
+│  └─ CardList.ts
 ├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
 └─ shared/
    ├─ http.ts                   # fetch ラッパー
@@ -92,18 +97,17 @@ src/
 ## 3. 画面遷移とルーティング
 
 ```
-App(App.vue)
- └─ /                      → Home
-     └─ /menu              → Menu
-         └─ /customer/search        → 検索
-             └─ /customer/list      → 一覧
-                 └─ /customer/:id   → 詳細
+/                          → App（最初の画面: アプリ名・開始ボタン等）
+ └─ /home                  → Home（メニュー画面）
+     └─ /customer/search        → 検索
+         └─ /customer/list      → 一覧（カード）
+             └─ /customer/:id   → 詳細
 ```
 
 | パス | name | 画面 |
 | --- | --- | --- |
-| `/` | `home` | HomePage |
-| `/menu` | `menu` | MenuPage |
+| `/` | `start` | AppStartPage（App。最初の画面） |
+| `/home` | `home` | HomePage（メニュー） |
 | `/<業務>/search` | `<業務>-search` | 検索 |
 | `/<業務>/list` | `<業務>-list` | 一覧 |
 | `/<業務>/:id` | `<業務>-detail` | 詳細 |
@@ -111,7 +115,8 @@ App(App.vue)
 - 画面コンポーネントは `() => import(...)` の遅延読み込み。
 - 遷移は必ず `name` 指定（`router.push({ name: 'customer-list' })`）。パス文字列の直書きはしない。
 - 「戻る」は `router.back()`。履歴がない（直接開いた）場合は親画面へ `push` する（`PageLayout.ts` で共通化）。
-- 履歴モード: 通常は `createWebHistory`。**将来 Capacitor 等で Android の WebView に載せる場合は `createWebHashHistory`** に切り替える（`router/index.ts` の 1 か所）。
+- 履歴モード: **Capacitor でネイティブアプリ化する前提のため `createWebHashHistory`** を使う（ブラウザでの開発時もそのまま動く）。
+- `App.vue`（Vue のルートコンポーネント）と「App 画面」（`AppStartPage`、最初に表示する画面）は別物。App 画面からは `router.replace({ name: 'home' })` で Home に進み、Home で端末の戻るを押しても App 画面に戻らないようにする。
 
 ```ts
 // src/features/customer/routes.ts
@@ -122,7 +127,7 @@ export const customerRoutes: RouteRecordRaw[] = [
     path: '/customer/search',
     name: 'customer-search',
     component: () => import('./search/CustomerSearchPage.vue'),
-    meta: { title: '顧客検索', parent: 'menu' },
+    meta: { title: '顧客検索', parent: 'home' },
   },
   {
     path: '/customer/list',
@@ -169,7 +174,7 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 | 種別 | 名前 | 内容 |
 | --- | --- | --- |
 | props | `title` | ヘッダーのタイトル。省略時は `route.meta.title` |
-| props | `showBack` | 戻るボタン表示（既定 `true`。Home は `false`） |
+| props | `showBack` | 戻るボタン表示（既定 `true`。App 画面・Home は `false`） |
 | props | `loading` | `true` でヘッダー下に進捗バー |
 | slot | `header` | ヘッダー全体の差し替え |
 | slot | `actions` | 既定ヘッダーの右側ボタン |
@@ -247,9 +252,20 @@ export function usePageLayout(props: PageLayoutProps) {
 ### 4.4 注意点
 
 - 1 画面に `PageLayout` は 1 つだけ。画面の中でさらに `v-app-bar` を置かない。
+- App 画面は全画面表示にしたいので `PageLayout` を使わず `v-main` だけで作ってよい（例外はこの 1 画面のみ）。
 - ページ遷移アニメーションを付ける場合は `<router-view v-slot>` + `<v-fade-transition mode="out-in">` とし、新旧 2 画面のレイアウトが同時に存在しないようにする。
 
 ---
+
+### 4.5 スマホサイズのレイアウト
+
+当面は画面レイアウトの作成が目的なので、**スマホ縦画面（幅 360〜430px、基準は 390×844）** で作る。
+
+- 開発中はブラウザの開発者ツールのデバイスモード（iPhone 14 / Pixel 7 相当）で確認する。
+- PC のブラウザで普通に開いても崩れないよう、`App.vue` で全体の幅を最大 430px に固定して中央に表示する（この幅指定がアプリ全体で唯一の独自スタイル）。実装時に `v-app-bar` / `v-footer` もこの幅に収まることを確認する。
+- レイアウトは 1 カラム前提。`v-row` / `v-col` は `cols="12"` を基本にし、横並びはボタン 2 つ程度まで。
+- タップしやすさのため、ボタンは `block` か高さ `size="large"`、リストやカードは 1 項目 48px 以上を目安にする。
+- Capacitor 化の際は、ステータスバー分の余白（safe-area）をその時点で対応する。
 
 ## 5. 画面と .ts の分離規約
 
@@ -348,10 +364,10 @@ export const useCustomerStore = defineStore('customer', () => {
 
 | 画面 | main | footer |
 | --- | --- | --- |
-| Home | `v-card`（お知らせ等）、`v-btn`（メニューへ） | なし |
-| Menu | `v-list` + `v-list-item`（アイコン付き）または `v-row`/`v-col` + `v-card` のタイル | なし |
+| App（最初の画面） | アプリ名・ロゴ、`v-btn`「開始」 | なし |
+| Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
 | 検索 | `v-form` + `v-text-field` / `v-select` / `v-autocomplete` | `v-btn`「クリア」「検索」 |
-| 一覧 | `v-list`（スマホ向け 2 行表示）または `v-data-table`（項目が多い場合） | 件数表示 |
+| 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。10 章） | 件数表示 |
 | 詳細 | `v-card` + `v-list`（項目名: 値） | `v-btn`「編集」等（必要に応じて） |
 | 共通 | 確認は `v-dialog`、通知は `v-snackbar`、読み込み中は `v-progress-linear` | |
 
@@ -425,11 +441,111 @@ export function useCustomerSearchPage() {
 }
 ```
 
-一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。
+一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章を参照。
 
 ---
 
-## 10. 開発ルール（その他）
+## 10. 一覧画面（カード型）
+
+一覧は全業務で共通部品 `CardList` を使う。**どの項目をカードに出すかは画面ごとの定義配列で指定**し、カードを押すと詳細画面へ遷移する。
+
+### 10.1 表示項目の定義
+
+```ts
+// src/components/CardList.ts（型の部分）
+export interface CardField<T> {
+  key: keyof T & string          // 表示する項目
+  label: string                  // 項目名
+  format?: (value: T[keyof T], item: T) => string  // 表示形式（日付・金額など）
+  role?: 'title' | 'subtitle'    // カードの見出しに使う項目（省略時は本文に「項目名: 値」で表示）
+}
+```
+
+```ts
+// src/features/customer/list/listFields.ts
+import type { CardField } from '@/components/CardList'
+import type { CustomerRow } from '../types'
+
+export const customerListFields: CardField<CustomerRow>[] = [
+  { key: 'name', label: '氏名', role: 'title' },
+  { key: 'kana', label: 'カナ', role: 'subtitle' },
+  { key: 'area', label: '地域' },
+  { key: 'phone', label: '電話番号' },
+  { key: 'lastVisit', label: '最終来店日', format: (v) => (v ? String(v).replaceAll('-', '/') : '-') },
+]
+```
+
+項目を増減・並べ替えしたいときは、この配列だけを変える。
+
+### 10.2 CardList の見た目
+
+```
+┌──────────────────────────┐
+│ 山田 太郎            ＞ │  ← role: 'title'
+│ ヤマダ タロウ            │  ← role: 'subtitle'
+│ 地域      関東           │  ← それ以外は「項目名  値」の行
+│ 電話番号  03-xxxx-xxxx   │
+└──────────────────────────┘
+```
+
+- `v-card`（`link` 指定でタップ時の波紋あり）＋ `v-card-title` / `v-card-subtitle` / `v-card-text`。
+- 0 件のときは「該当するデータがありません」を `v-alert` で表示。
+- 件数が多い場合は `v-infinite-scroll` で追加読み込みに対応できる形にしておく（初版は全件表示）。
+
+### 10.3 CardList の props / emits
+
+| 種別 | 名前 | 内容 |
+| --- | --- | --- |
+| props | `items` | 表示するデータ配列 |
+| props | `fields` | 表示項目の定義（10.1） |
+| props | `itemKey` | 1 件を識別する項目名（例 `'id'`） |
+| emits | `select` | カード押下時。押されたデータ 1 件を渡す |
+
+### 10.4 一覧画面の雛形
+
+```vue
+<!-- src/features/customer/list/CustomerListPage.vue -->
+<script setup lang="ts">
+import PageLayout from '@/layouts/PageLayout.vue'
+import CardList from '@/components/CardList.vue'
+import { useCustomerListPage } from './CustomerListPage'
+
+const { rows, fields, onSelect } = useCustomerListPage()
+</script>
+
+<template>
+  <PageLayout>
+    <CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
+    <template #footer>
+      <span class="text-body-2">{{ rows.length }} 件</span>
+    </template>
+  </PageLayout>
+</template>
+```
+
+```ts
+// src/features/customer/list/CustomerListPage.ts
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useCustomerStore } from '../store'
+import { customerListFields } from './listFields'
+import type { CustomerRow } from '../types'
+
+export function useCustomerListPage() {
+  const router = useRouter()
+  const { rows } = storeToRefs(useCustomerStore())
+
+  function onSelect(item: CustomerRow) {
+    router.push({ name: 'customer-detail', params: { id: item.id } })
+  }
+
+  return { rows, fields: customerListFields, onSelect }
+}
+```
+
+`CardList.vue` は汎用部品なので `<script setup lang="ts" generic="T">` で型引数を受け、ロジック（項目の振り分け、値の整形）は `CardList.ts` の `useCardList(props)` に置く。
+
+## 11. 開発ルール（その他）
 
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
 - API はまず `features/<業務>/api.ts` 内のモック実装で画面を作り、後から実 API に差し替える。
@@ -437,9 +553,15 @@ export function useCustomerSearchPage() {
 
 ---
 
-## 11. 未決事項（要確認）
+## 12. 決定事項と未決事項
 
-1. 「app」の位置づけ: 起動時のスプラッシュ／ログイン画面を指すか、単なるルート（App.vue）か。本書では App.vue（ルート）として扱った。
-2. Android 端末への配布形態: ブラウザ（PWA）か、Capacitor 等でネイティブアプリ化するか（→ ルーターの履歴モードに影響）。
-3. 一覧の表示部品: スマホ向け `v-list` を標準とするか、`v-data-table` を標準とするか。
-4. 実 API の有無と認証方式。
+決定（2026-12-17 確認）:
+
+- 「App」は最初に表示する画面。そこから Home（＝メニュー画面）へ遷移する。
+- 最終的には Capacitor でネイティブアプリ化する。当面は画面レイアウトのみ、スマホサイズで作る。
+- 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
+
+未決:
+
+1. App 画面に何を置くか（アプリ名と開始ボタンのみ／ログイン等）。
+2. 実 API の有無と認証方式（当面はモックデータ）。
