@@ -14,7 +14,7 @@
 | フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
-| 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
+| 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）で、その下に**読み取りデバイス層（端末カメラ／外部機器）** を置き、モードごとにどちらを使うかを設定で切り替える。外部機器はメーカー SDK（`.aar`）を**自作の Capacitor プラグイン**で包んで呼ぶ（12.8）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
 | 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
@@ -35,6 +35,20 @@
 | @mdi/font | 最新 | アイコン（Vuetify 標準の MDI） |
 | typescript / vue-tsc | 最新 | 型チェックは `vue-tsc --noEmit` |
 | eslint / prettier | create-vue 標準構成 | |
+| @capacitor/core / cli / android | ^8（**Capacitor 8 に固定**） | ネイティブ化のときに導入。npm の latest は Capacitor 9 系なので `@capacitor/core@8` のように明示する。Capacitor のプラグインも **8.x 対応版**を選ぶ |
+
+**Capacitor 8 の前提（ネイティブ化のとき）**
+
+| 項目 | 要件 |
+| --- | --- |
+| Node.js | 22 以上 |
+| Android Studio | Otter（2025.2.1）以上 |
+| Android SDK | minSdk 24 / compileSdk 36 / targetSdk 36 |
+| Gradle | Android Gradle Plugin 8.13.0、Gradle 8.14.3、Kotlin を使う場合 2.2.20 |
+| 画面の端 | edge-to-edge 前提（`adjustMarginsForEdgeToEdge` は廃止）。ステータスバー等の余白は CSS の `env(safe-area-inset-*)` で取る |
+
+- 出典: [Capacitor 8 への更新ガイド](https://capacitorjs.com/docs/updating/8-0)、[Android カスタムコード（v8）](https://capacitorjs.com/docs/v8/android/custom-code)
+- **注意**: 公式ドキュメント上は Capacitor 9 が最新で、v8 のドキュメントは「メンテナンス終了」と表示されている。プラグインも新しい版は Capacitor 9 向けになっていく（例: `@capacitor-mlkit/barcode-scanning` は 8.x が Capacitor 8 対応、9.x は Capacitor 9 以上）。Capacitor 8 を使う間は各プラグインの **8.x 系に固定**し、9 への更新は別途判断する。
 
 「Vuetify の部品以外使わない」の解釈:
 
@@ -113,11 +127,19 @@ src/
    ├─ scan/                     # 読み取りの共通処理（12 章）
    │  ├─ types.ts               # ScanMode / ScanRequest / ScanResult
    │  ├─ useScan.ts             # openScan()（呼び出し）・useScanResult()（結果の受け取り）
-   │  └─ engines/               # モード別の読み取り処理（今は仮実装）
-   │     ├─ barcodeEngine.ts
-   │     ├─ qrEngine.ts
-   │     ├─ ocrEngine.ts
-   │     └─ rfidEngine.ts
+   │  ├─ engines/               # モード別の読み取り処理（デバイスを呼ぶだけ。12.4）
+   │  │  ├─ barcodeEngine.ts
+   │  │  ├─ qrEngine.ts
+   │  │  ├─ ocrEngine.ts
+   │  │  └─ rfidEngine.ts
+   │  └─ devices/               # 読み取りデバイス層（端末カメラ／外部機器。12.8）
+   │     ├─ types.ts            # ScanDevice
+   │     ├─ deviceConfig.ts     # モードごとに使うデバイスの設定
+   │     ├─ getDevice.ts        # 設定と接続状態からデバイスを選ぶ
+   │     ├─ cameraDevice.ts     # 端末カメラ（Capacitor のカメラ系プラグイン）
+   │     ├─ externalDevice.ts   # 外部機器（自作プラグイン ExternalReader 経由）
+   │     ├─ externalReader.ts   # 自作プラグインの TS 側定義（registerPlugin）
+   │     └─ mockDevice.ts       # 仮実装（ブラウザ・現段階）
    ├─ link/                     # 紐づけ（12.7）
    │  ├─ types.ts               # LinkRequest / LinkHandler
    │  └─ linkHandlers.ts        # 業務ごとの紐づけ処理の登録先
@@ -1205,7 +1227,8 @@ export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDet
 - **画面にカメラのプレビューは置かない**。フッターの「読み取り」を押すと読み取りを 1 回行い、読み取れたら**結果が画面の一覧に 1 件追加**される。
 - **呼び出し元がパラメータで動きを決める**: 使えるモード（1 つ〜3 つ）、最初のモード、複数件を読むか（`multiple`）、結果を入れる先（`target`）、タイトル。
 - **読み取り処理はモード別の `.ts`**（`shared/scan/engines/`）に分け、同じインターフェース `ScanEngine` で扱う。画面はモードに応じてエンジンを差し替えるだけ。
-- 今は画面レイアウトが目的なので、エンジンは**仮実装**（少し待ってサンプル値を返す）。実機での読み取りは Capacitor 化のときに差し替える（12.5）。
+- **エンジンの下に「読み取りデバイス」層**を置く。実際に読むのは**端末カメラ**か**外部機器**（ハンディ端末の読み取り部・外付けリーダー等。メーカー SDK は `.aar`）のどちらかで、モードごとにどちらを使うかは設定で切り替える（12.8）。画面とエンジンはデバイスの違いを知らない。
+- 今は画面レイアウトが目的なので、デバイスは**仮実装**（少し待ってサンプル値を返す `mockDevice`）。実機での読み取りは Capacitor 化のときにデバイスの中身を差し替える（12.5、12.8）。
 
 ### 12.2 呼び出し方と結果の受け取り
 
@@ -1308,17 +1331,34 @@ export interface ScanEngine {
 ```
 
 - `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` / `rfidEngine.ts` がそれぞれ `ScanEngine` を実装する。`ScanPage.ts` はモードに対応するエンジンの `scan()` を呼んで、結果を一覧に足すだけ（モード別の分岐を画面に書かない）。
-- **今は仮実装**: `scan()` は 0.8 秒待ってサンプル値（例: `4901234567894`）を返す。
+- **エンジンはデバイスを呼ぶだけ**にする。エンジンの役目はモードごとの後処理（OCR の空白・改行の整理、バーコード種類名の統一、RFID の重複まとめなど）で、カメラか外部機器かは `getDevice(mode)` が決める（12.8）。
 
-### 12.5 実機対応の候補（Capacitor 化のとき）
+```ts
+// src/shared/scan/engines/barcodeEngine.ts（例）
+import { getDevice } from '../devices/getDevice'
+
+export const barcodeEngine: ScanEngine = {
+  async scan() {
+    const device = await getDevice('barcode')
+    const item = await device.scan('barcode')
+    return item ? { ...item, format: normalizeFormat(item.format) } : null
+  },
+}
+```
+
+- **今は仮実装**: どのモードも `mockDevice` に繋がり、`scan()` は 0.8 秒待ってサンプル値（例: `4901234567894`）を返す。
+
+### 12.5 実機対応の候補（Capacitor 8 化のとき）
 
 | モード | 候補 | 備考 |
 | --- | --- | --- |
-| バーコード／QR | `@capacitor-mlkit/barcode-scanning`（ML Kit） | 1 つのプラグインで両方に対応。ブラウザ確認用には `@zxing/browser` |
-| OCR | `@pantrist/capacitor-plugin-ml-kit-text-recognition` または `@capacitor-community/image-to-text` | ブラウザ確認用には `tesseract.js`（日本語は精度・速度に注意） |
-| RFID | 使う RFID リーダー（ハンディ端末・外付けリーダー）のメーカー SDK を、自作の Capacitor プラグインで包む | 機種が決まるまでは仮実装のみ。ブラウザでは動かない |
+| モード | 端末カメラ（`cameraDevice`） | 外部機器（`externalDevice`） |
+| --- | --- | --- |
+| バーコード／QR | `@capacitor-mlkit/barcode-scanning`（ML Kit）。1 つで両方に対応。ブラウザ確認用には `@zxing/browser` | メーカー SDK（`.aar`）を自作プラグインで包む |
+| OCR | `@pantrist/capacitor-plugin-ml-kit-text-recognition` または `@capacitor-community/image-to-text`。ブラウザ確認用には `tesseract.js`（日本語は精度・速度に注意） | SDK が OCR に対応している場合のみ |
+| RFID | —（カメラでは読めない） | メーカー SDK（`.aar`）を自作プラグインで包む。ブラウザでは動かない |
 
-- どれを使うかは Capacitor 化のときに実機で試して決める（未決事項）。エンジンの中だけを差し替え、画面と呼び出し方は変えない。
+- どれを使うかは Capacitor 化のときに実機で試して決める（未決事項）。どのプラグインも **Capacitor 8 対応版（多くは 8.x）** を入れる。**デバイスの中だけを差し替え**、エンジン・画面・呼び出し方は変えない。
 
 ### 12.6 RFID モード
 
@@ -1399,6 +1439,138 @@ registerLinkHandler('customer', {
 
 - 紐づけ画面は `kind` から登録済みの `LinkHandler` を取り出して使うだけで、業務ごとの分岐を書かない。業務を増やすときは `features/<業務>/link.ts` を足すだけ。
 - 読み取り画面から紐づけ画面への値の受け渡しは、読み取り結果と同じ `useScanStore`（Pinia）を使う。
+
+### 12.8 読み取りデバイス層（端末カメラ／外部機器 SDK）
+
+読み取りに使う機器は 2 種類ある。**端末カメラ**（スマホのカメラ。Capacitor の既製プラグイン）と、**外部機器**（業務用ハンディ端末の読み取り部や外付けリーダー。メーカーが Android 用 SDK を `.aar` で提供）。どちらを使ってもエンジン・画面が変わらないよう、間に「デバイス」層を置く。
+
+```
+ScanPage.ts ──▶ engines/（モード別：barcode / qr / ocr / rfid）
+                    │ getDevice(mode)
+                    ▼
+               devices/（機器別）
+                 ├─ cameraDevice   ──▶ Capacitor 既製プラグイン（ML Kit 等）──▶ 端末カメラ
+                 ├─ externalDevice ──▶ 自作プラグイン ExternalReader ──▶ メーカー SDK（.aar）──▶ 外部機器
+                 └─ mockDevice     ──▶ 仮実装（ブラウザ・現段階）
+```
+
+**デバイスのインターフェース**
+
+```ts
+// src/shared/scan/devices/types.ts
+import type { ScanItem, ScanMode } from '../types'
+
+export type DeviceKind = 'camera' | 'external' | 'mock'
+
+export interface ScanDevice {
+  kind: DeviceKind
+  /** このデバイスで読めるモード（例: カメラは RFID を読めない） */
+  supports(mode: ScanMode): boolean
+  /** 今使えるか（外部機器が繋がっているか、カメラの権限があるか） */
+  isAvailable(): Promise<boolean>
+  /** 読み取り画面を開いたとき／離れるときに呼ぶ（外部機器の接続・切断。カメラは何もしない） */
+  open(): Promise<void>
+  close(): Promise<void>
+  /** 1 回読む（バーコード／QR／OCR）。読めない・中止は null */
+  scan(mode: ScanMode): Promise<ScanItem | null>
+  /** 連続で読む（RFID）。読むたびに onItem */
+  start?(mode: ScanMode, onItem: (item: ScanItem) => void): Promise<void>
+  stop?(): Promise<void>
+  /** 機器側のトリガーキーで読んだときの通知（外部機器のみ）。戻り値で購読解除 */
+  onTrigger?(onItem: (item: ScanItem) => void): () => void
+}
+```
+
+**どちらを使うかの決め方**
+
+```ts
+// src/shared/scan/devices/deviceConfig.ts
+import type { ScanMode } from '../types'
+import type { DeviceKind } from './types'
+
+/** モードごとに使うデバイス（上から順に試し、使えるものを選ぶ） */
+export const deviceConfig: Record<ScanMode, DeviceKind[]> = {
+  barcode: ['external', 'camera'],   // 外部機器があればそれ、なければカメラ
+  qr:      ['external', 'camera'],
+  ocr:     ['camera'],
+  rfid:    ['external'],             // RFID は外部機器のみ
+}
+```
+
+- `getDevice(mode)` は `deviceConfig[mode]` を上から見て、`supports(mode)` かつ `isAvailable()` の最初のデバイスを返す。どれも使えなければ「読み取り機器が使えません」のエラーにする（画面はメッセージを出すだけ）。
+- **ブラウザ（開発時）と現段階は、すべて `mockDevice`** にする（`Capacitor.isNativePlatform()` が false、または `VITE_SCAN_DEVICE=mock` のとき）。
+- 端末によって外部機器の有無が違うため、**設定は「優先順」で持ち、実行時に使えるものを選ぶ**。業務ごとに固定したい場合は `ScanRequest` に `device?: DeviceKind` を足して上書きできるようにする（必要になってから）。
+- 読み取り画面は、使っているデバイスを結果の一覧の上に小さく表示する（例:「外部機器で読み取り」）。
+
+**外部機器（メーカー SDK `.aar`）を自作 Capacitor プラグインで包む**
+
+メーカー SDK は Android ネイティブのライブラリなので、Web 側（Vue）から直接は呼べない。**自作の Capacitor プラグイン `ExternalReader`** を作り、Android 側で SDK を呼んで結果を Web 側へ返す。
+
+| 置き場所 | 中身 |
+| --- | --- |
+| `android/app/libs/<メーカー>.aar` | メーカー SDK。`android/app/build.gradle` に `implementation files('libs/<メーカー>.aar')` を追加 |
+| `android/app/src/main/java/.../ExternalReaderPlugin.kt` | `@CapacitorPlugin(name = "ExternalReader")`。SDK の初期化・接続・読み取りを呼び、結果を `call.resolve()`／`notifyListeners()` で返す |
+| `android/app/src/main/java/.../MainActivity.kt` | `onCreate` で **`super.onCreate()` より前に** `registerPlugin(ExternalReaderPlugin::class.java)` を呼んで登録（Capacitor 8 のカスタムコードの手順） |
+| `src/shared/scan/devices/externalReader.ts` | TS 側の型と `registerPlugin('ExternalReader', { web: ... })`。web 版は仮実装を返す |
+| `src/shared/scan/devices/externalDevice.ts` | `ExternalReader` を呼んで `ScanDevice` に合わせる（SDK の値 → `ScanItem` の変換はここだけ） |
+
+- Capacitor 8 を前提にする（1 章）。`.aar` を読み込むため、メーカー SDK 側の最小 Android バージョンが Capacitor 8 の minSdk 24 と合うか、SDK が compileSdk/targetSdk 36 で動くかを機種選定のときに確認する。
+- まずはアプリ内（`android/app` 直下）にプラグインを置く。**複数アプリで使い回すことになったら**、独立したプラグインパッケージ（`npm init @capacitor/plugin`）に切り出す。
+- メーカー SDK の名前・型は `ExternalReaderPlugin.kt` と `externalDevice.ts` の外に出さない（機種を替えてもこの 2 つだけ直せばよい）。
+
+```ts
+// src/shared/scan/devices/externalReader.ts（TS 側の定義）
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+
+export interface ExternalReadResult {
+  type: 'barcode' | 'qr' | 'ocr' | 'rfid'
+  value: string
+  symbology?: string          // SDK が返すバーコード種類名
+}
+
+export interface ExternalReaderPlugin {
+  isAvailable(): Promise<{ available: boolean }>
+  open(): Promise<void>                                   // SDK 初期化・機器接続
+  close(): Promise<void>                                  // 切断・解放
+  scan(options: { type: string; timeoutMs?: number }): Promise<{ result: ExternalReadResult | null }>
+  startInventory(options: { power?: 'high' | 'middle' | 'low' }): Promise<void>  // RFID 連続読み取り開始
+  stopInventory(): Promise<void>
+  addListener(event: 'read', fn: (r: ExternalReadResult) => void): Promise<PluginListenerHandle>  // 連続読み取り・トリガーキー
+}
+
+export const ExternalReader = registerPlugin<ExternalReaderPlugin>('ExternalReader', {
+  web: () => import('./externalReaderWeb').then((m) => new m.ExternalReaderWeb()),  // ブラウザ用の仮実装
+})
+```
+
+```kotlin
+// android/app/src/main/java/.../ExternalReaderPlugin.kt（骨組み。SDK 呼び出しは機種決定後）
+@CapacitorPlugin(name = "ExternalReader")
+class ExternalReaderPlugin : Plugin() {
+    @PluginMethod
+    fun scan(call: PluginCall) {
+        // TODO: メーカー SDK で 1 回読み取り → 結果を返す
+        call.resolve(JSObject().put("result", JSObject.NULL))
+    }
+    // open / close / isAvailable / startInventory / stopInventory も同様
+    // 連続読み取り・トリガーキーの結果は notifyListeners("read", data) で通知
+}
+
+// MainActivity.kt
+class MainActivity : BridgeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(ExternalReaderPlugin::class.java)   // super.onCreate より前
+        super.onCreate(savedInstanceState)
+    }
+}
+```
+
+**読み取り画面との関係**
+
+- 画面に入ったら `device.open()`、離れるとき（キャンセル・確定・戻る）は必ず `device.close()`。RFID の読み取り中なら `stop()` してから閉じる。どちらも `ScanPage.ts` の `onMounted`／`onBeforeUnmount` で行う。
+- 外部機器は**本体のトリガーキーでも読める**。読み取り画面が開いている間は `onTrigger()` を購読し、トリガーキーで読んだ値もフッターの「読み取り」と同じく一覧に追加する。画面を離れたら購読を解除する（他の画面ではトリガーキーで何も起きない）。
+- カメラは「読み取り」を押したときだけプラグインの読み取り画面が開く（12.3 のとおり、アプリの画面にはプレビューを置かない）。
+- **現段階の実装**: `devices/` のファイルは型と `mockDevice` だけ作り、`cameraDevice`／`externalDevice` は「未対応」を返す空の実装にする。Android 側（`.aar`・Kotlin）は Capacitor 化のときに作る。
 
 ---
 
@@ -1554,7 +1726,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 決定（2026-12-17 確認）:
 
 - 「App」は最初に表示する画面。そこから Home（＝メニュー画面）へ遷移する。
-- 最終的には Capacitor でネイティブアプリ化する。当面は画面レイアウトのみ、スマホサイズで作る。
+- 最終的には Capacitor でネイティブアプリ化する（**Capacitor 8** を使う。プラグインも 8.x 対応版）。当面は画面レイアウトのみ、スマホサイズで作る。
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 検索条件は 4 項目程度ごとのグループに分け、アコーディオン（`BaseAccordion`）で開閉できるようにする。最初のグループは開いておき、閉じたグループは入力済み件数を見出しに出す。
@@ -1562,6 +1734,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 - 詳細画面は 1 画面で表示モード／編集モードを切り替える（画面遷移しない）。フッターの「編集」で編集モードになり、フッターがキャンセル・元に戻す・保存に変わる。保存成功・キャンセルで表示モードに戻る。
 - バーコード・QR・OCR・RFID の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。RFID は押して開始／停止の連続読み取りで、重複はまとめ、出力設定は任意。読み取り処理はモード別の `.ts`（当面は仮実装）。
+- 読み取りに使う機器は端末カメラか外部機器。エンジンの下にデバイス層（`ScanDevice`）を置き、モードごとに優先順の設定で選ぶ。外部機器はメーカー SDK（`.aar`）を自作 Capacitor プラグイン `ExternalReader` で包んで呼ぶ（当面は仮実装）。
 - 読み取った値を ○○ID（業務ごとに変わる）に紐づける共通の紐づけ画面を置く。読み取り画面から「紐づけへ」で進み、業務ごとの ID 確認・登録処理は `LinkHandler` として登録する。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 - フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
@@ -1573,4 +1746,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 1. 実 API の認証方式。
 2. orval を導入する時期と、OpenAPI 定義の置き場所。
-3. 読み取りの実機用プラグイン（12.5 の候補から、Capacitor 化のときに実機で選ぶ）。RFID はリーダーの機種。
+3. 読み取りの実機用プラグイン（12.5 の候補から、Capacitor 化のときに実機で選ぶ）。
+4. 外部機器のメーカー・機種と SDK（`.aar`）。その SDK が対応するモード（バーコード／QR／OCR／RFID のどれか）と、トリガーキーの通知方法。
+5. モードごとのデバイスの優先順（12.8 の `deviceConfig` は仮の案）。
+6. Capacitor 9 へ上げる時期（Capacitor 8 は公式ドキュメント上メンテナンス終了扱いのため）。
