@@ -1,3 +1,11 @@
+/**
+ * アプリの起動処理（エントリーポイント）。
+ *
+ * Pinia・ルーター・Vuetify を組み込み、業務ごとの登録（{@link features!registerFeatures | registerFeatures}）を済ませてから `#app` にマウントする。
+ * 何も export しない。
+ *
+ * @packageDocumentation
+ */
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'

@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 全画面共通のフッター（方針書 4.6）。
+ *
+ * 画面ごとに定義した項目（FooterItem の配列）を、アイコン＋小ラベルの均等幅ボタンで最大 5 個並べる。
+ * `sheet` の項目を押すとボトムシートでメニューを出す。画面から直接置かず、PageLayout の `footerItems` で指定する。
+ * ロジックは PageFooter.ts（`usePageFooter`）。
+ */
 import { usePageFooter, type PageFooterProps } from './PageFooter'
 
 const props = defineProps<PageFooterProps>()

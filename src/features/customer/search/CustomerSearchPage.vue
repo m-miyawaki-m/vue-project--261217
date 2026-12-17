@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 顧客検索画面（`/customer/search`。方針書 9 章）。
+ *
+ * 検索条件を「基本条件」「詳細条件」のグループに分け、アコーディオンで開閉できるようにする（最初のグループだけ開く）。
+ * 顧客コードは入力欄右のアイコンから読み取り画面で読める。フッターの「検索」で入力チェックしてから検索し、一覧へ進む。
+ * ロジックは CustomerSearchPage.ts（useCustomerSearchPage）。
+ */
 import PageLayout from '@/layouts/PageLayout.vue'
 import BaseAccordion from '@/components/base/BaseAccordion.vue'
 import BaseAccordionPanel from '@/components/base/BaseAccordionPanel.vue'

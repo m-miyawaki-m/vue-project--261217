@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * App（起動）画面（`/`。方針書 3 章）。
+ *
+ * アプリ名と開始ボタンだけの全画面表示。開始でホーム（メニュー）へ進む。PageLayout を使わない唯一の画面。
+ * ロジックは AppStartPage.ts（useAppStartPage）。
+ */
 import BaseButton from '@/components/base/BaseButton.vue'
 import { useAppStartPage } from './AppStartPage'
 

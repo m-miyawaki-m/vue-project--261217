@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 紐づけ画面（`/link`。方針書 12.7）。
+ *
+ * 読み取り画面から引き継いだ値を、業務ごとの ○○ID（顧客ID など）に紐づけて登録する。
+ * ID を入力（または読み取り）して確認し、紐づける値を見直してから「登録」する。
+ * ロジックは LinkPage.ts（useLinkPage）。
+ */
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'

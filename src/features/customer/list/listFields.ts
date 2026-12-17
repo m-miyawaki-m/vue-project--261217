@@ -1,3 +1,8 @@
+/**
+ * 顧客一覧のカードの表示項目（方針書 10.1）。
+ *
+ * @packageDocumentation
+ */
 import type { CardField } from '@/components/CardList'
 import type { CustomerListItemView } from '../types'
 

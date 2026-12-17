@@ -14,18 +14,21 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - 開発サーバー: `npm run dev`
 - 型チェック: `npm run type-check`
 - ビルド（型チェック込み）: `npm run build`
+- 仕様書の生成: `npm run docs`（`docs/reference/html/index.html` をブラウザで開く。Markdown は `docs/reference/markdown/`、Vue 部品は `docs/reference/components.md`）
+- TSDoc の抜けチェック: `npm run docs:check`
 
 ## Code Style
 - **REQUIRED**: 画面 `Xxx.vue` と同名の `Xxx.ts` に分け、ロジックは `useXxx()` に書く（方針書 5 章）
 - **REQUIRED**: 画面から `v-btn` 等を直接使わず `components/base/` の `Base〜` を使う（方針書 8 章）
 - **REQUIRED**: ストアはデータ置き場（state・setter・reset）のみ。通信・型変換は `features/<業務>/api.ts`（方針書 6 章、13 章）
-- **REQUIRED**: 関数は 50 行以内、ファイルは 300 行以内を目安に分割
+- **REQUIRED**: 関数は 50 行以内、ファイルは 300 行以内を目安に分割（コメント行は数えない）
+- **REQUIRED**: すべての関数・型・ストア・composable・コンポーネント（props / emits / slots / v-model）に日本語の TSDoc を厚めに書く。書き方は方針書 16 章と `.claude/rules/documentation.md`
 - 命名は方針書 7 章。`features/A` から `features/B` を import しない
 - コード中のコメントとコミットメッセージの本文は日本語（方針書・既存コミットに合わせる）。コミットの種別は Conventional Commits（`feat:` `fix:` `docs:` など）
 
 ## Workflow
 1. 既存コードと方針書を読んでから変更する
-2. `npm run build`（vue-tsc + vite build）が通ってからコミットする
+2. `npm run build`（vue-tsc + vite build）と `npm run docs:check`（TSDoc の抜けチェック）が通ってからコミットする
 3. 1 PR = 1 機能。作業ブランチから PR を作る
 4. **マージに人の承認は不要**: ビルドが通り、自分でレビュー（`/review`）して問題がなければ、PR を作った Claude がそのままマージしてよい（.claude/rules/git-workflow.md）
 
@@ -37,3 +40,5 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify、rules）
 - `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
 - `docs/plans/` 実装計画（`/plan` の出力先）
+- `docs/reference/` 仕様書（`npm run docs` の生成物。コミットしない）
+- `scripts/` 仕様書の生成・チェック用スクリプト

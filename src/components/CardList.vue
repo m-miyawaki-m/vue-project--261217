@@ -1,8 +1,21 @@
 <script setup lang="ts" generic="T">
+/**
+ * カード型の一覧（方針書 10 章）。
+ *
+ * `items` を 1 件 1 枚のカードで縦に並べる。何をどこに出すかは `fields`（CardField の配列）で画面ごとに決める。
+ * カードを押すと select でその 1 件を通知する（詳細への遷移は画面側で行う）。0 件なら「該当するデータがありません」。
+ * ロジックは CardList.ts（useCardList）。
+ *
+ * @example
+ * <CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
+ */
 import { useCardList, type CardListProps } from './CardList'
 
 const props = withDefaults(defineProps<CardListProps<T>>(), { showCount: true })
-const emit = defineEmits<{ select: [item: T] }>()
+const emit = defineEmits<{
+  /** カードが押された。引数は押されたカードの 1 件 */
+  select: [item: T]
+}>()
 const { titleField, subtitleField, bodyFields, display, keyOf } = useCardList(props)
 </script>
 

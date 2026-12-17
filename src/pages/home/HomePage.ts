@@ -1,7 +1,19 @@
+/**
+ * ホーム（メニュー）画面の画面ロジック（方針書 3 章）。
+ *
+ * @packageDocumentation
+ */
 import { useRouter } from 'vue-router'
 import { useNotify } from '@/composables/useNotify'
 import { menuItems, type MenuItem } from './menuItems'
 
+/**
+ * ホーム（メニュー）画面のロジック。業務の一覧を出し、選ばれた業務の最初の画面へ遷移する。
+ *
+ * @returns 表示に使う値と操作。
+ * - `menuItems` … メニューの定義（menuItems.ts）
+ * - `onSelect(item)` … 業務を選んだとき。遷移先があれば遷移、なければ「○○は準備中です」を知らせる
+ */
 export function useHomePage() {
   // 1. 依存
   const router = useRouter()

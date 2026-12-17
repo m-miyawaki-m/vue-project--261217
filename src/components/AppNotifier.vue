@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 全画面共通の通知表示（スナックバーと確認ダイアログ）。
+ *
+ * App.vue に 1 つだけ置く。`useNotify()`・`useConfirm()`・`callApi()` のエラー通知は、すべてここで表示される。
+ * ロジックは AppNotifier.ts（`useAppNotifier`）。
+ */
 import BaseConfirmDialog from '@/components/base/BaseConfirmDialog.vue'
 import BaseSnackbar from '@/components/base/BaseSnackbar.vue'
 import { useAppNotifier } from './AppNotifier'

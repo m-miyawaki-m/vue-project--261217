@@ -1,3 +1,8 @@
+/**
+ * 顧客詳細画面の画面ロジック（表示モード／編集モード。方針書 11 章）。
+ *
+ * @packageDocumentation
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
@@ -13,15 +18,25 @@ import { createCustomerDetailInput, type CustomerDetailInput, type CustomerDetai
 
 /** 表示する 1 行（項目名: 値） */
 export interface DetailRow {
+  /** 項目名 */
   readonly label: string
+  /** 値（整形済み。未設定は '-'） */
   readonly value: string
 }
 
+/** メモの最大文字数 */
 const MEMO_MAX = 200
+/** 未設定の値の表示（電話番号がないときの判定に使う） */
 const NONE = '-'
+/** 変更を破棄するときの確認文 */
 const DISCARD_MESSAGE = '変更を破棄しますか？'
 
-/** 変更しない項目（表示モード・編集モードともにそのまま表示） */
+/**
+ * 変更しない項目（表示モード・編集モードともにそのまま表示）の行を作る。
+ *
+ * @param view - 顧客詳細
+ * @returns 表示する行（顧客ID・地域・住所・電話番号・最終来店日・担当者）
+ */
 function toFixedRows(view: CustomerDetailView): DetailRow[] {
   return [
     { label: '顧客ID', value: view.id },
@@ -33,6 +48,27 @@ function toFixedRows(view: CustomerDetailView): DetailRow[] {
   ]
 }
 
+/**
+ * 顧客詳細画面のロジック。1 画面で表示モードと編集モードを切り替える（画面遷移しない）。
+ *
+ * - 表示モード: フッターはホーム／一覧／編集／電話／その他（来店履歴・地図は準備中）。
+ * - 編集モード: 変更できる項目（取引状況・次回訪問日・メモ・お知らせ）だけ入力欄になり、
+ *   フッターはキャンセル／元に戻す／保存。保存成功・キャンセルで表示モードに戻る。
+ * - 変更があるままのキャンセル・画面離脱は確認する（{@link useLeaveGuard}）。
+ * - 編集中の値は画面だけで持ち、ストアには保存成功後の詳細だけを入れる（方針書 6.2）。
+ *
+ * @param props - 画面の props（`id`=顧客ID。ルートの `:id`）
+ * @returns 表示に使う値と操作。
+ * - `form` … フォームの参照（入力チェックに使う）
+ * - `view` … 表示中の顧客詳細（読み込み中・別の顧客のデータなら null）
+ * - `fixedRows` … 変更しない項目の行
+ * - `input` … 編集中の入力項目（表示モードでは null）
+ * - `statuses` … 取引状況の選択肢
+ * - `isEditing` … 編集モードか
+ * - `title` … ヘッダーのタイトル（編集中は「顧客詳細（編集中）」）
+ * - `fieldRules` … 項目ごとの入力チェック
+ * - `footerItems` … フッター項目（モードで切り替わる）
+ */
 export function useCustomerDetailPage(props: { id: string }) {
   // 1. 依存
   const store = useCustomerStore()
@@ -41,6 +77,7 @@ export function useCustomerDetailPage(props: { id: string }) {
   const notify = useNotify()
 
   // 2. 状態（編集中の値は画面だけで持つ。方針書 6.2）
+  /** 表示モード／編集モード */
   const mode = ref<'view' | 'edit'>('view')
   const form = ref<VForm>()
   const input = ref<CustomerDetailInput | null>(null)
@@ -64,12 +101,14 @@ export function useCustomerDetailPage(props: { id: string }) {
   }
 
   // 4. 関数
+  /** 表示モードに戻す（編集中の値を捨てる） */
   function backToView() {
     mode.value = 'view'
     input.value = null
     original.value = null
   }
 
+  /** 編集。表示中の値を入力欄の初期値にして編集モードにする */
   function onEdit() {
     if (!view.value) return
     original.value = createCustomerDetailInput(view.value)
@@ -77,17 +116,20 @@ export function useCustomerDetailPage(props: { id: string }) {
     mode.value = 'edit'
   }
 
+  /** 元に戻す。入力欄を編集開始時の値に戻す（編集モードのまま） */
   function onRevert() {
     if (!original.value) return
     input.value = structuredClone(original.value)
     form.value?.resetValidation()
   }
 
+  /** キャンセル。変更があれば確認してから表示モードに戻る */
   async function onCancel() {
     if (isDirty.value && !(await confirm(DISCARD_MESSAGE, { kind: 'danger', okText: '破棄' }))) return
     backToView()
   }
 
+  /** 保存。入力チェック → 保存 → 更新後の詳細をストアへ → 表示モードへ */
   async function onSave() {
     if (saving.value || !form.value || !input.value) return
     const { valid } = await form.value.validate()
@@ -101,16 +143,23 @@ export function useCustomerDetailPage(props: { id: string }) {
     backToView()
   }
 
+  /** 電話。電話番号があれば tel: で発信画面を開く */
   function onCall() {
     const phone = view.value?.phone
     if (!phone || phone === NONE) return
     window.location.href = `tel:${phone}`
   }
 
+  /** 準備中の操作（来店履歴・地図） */
   function onNotReady() {
     notify.info('準備中です')
   }
 
+  /**
+   * 顧客詳細を読み込んでストアに入れる（表示モードに戻してから）。
+   *
+   * @param id - 顧客ID
+   */
   async function load(id: string) {
     backToView()
     const result = await getCustomerDetail(id)
@@ -130,6 +179,7 @@ export function useCustomerDetailPage(props: { id: string }) {
     isEditing.value ? editFooter() : viewFooter(),
   )
 
+  /** 表示モードのフッター項目 */
   function viewFooter(): FooterItem[] {
     const noPhone = !view.value || view.value.phone === NONE
     return [
@@ -151,6 +201,7 @@ export function useCustomerDetailPage(props: { id: string }) {
     ]
   }
 
+  /** 編集モードのフッター項目 */
   function editFooter(): FooterItem[] {
     return [
       { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: onCancel },

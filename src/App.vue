@@ -1,4 +1,9 @@
 <script setup lang="ts">
+/**
+ * アプリのルートコンポーネント。
+ *
+ * スマホ幅（最大 430px）の枠の中に、ルーターの画面（`router-view`）と、全画面共通の通知表示（AppNotifier）を置く。
+ */
 import AppNotifier from '@/components/AppNotifier.vue'
 </script>
 

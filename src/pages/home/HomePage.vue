@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * ホーム（メニュー）画面（`/home`。方針書 3 章）。
+ *
+ * 業務の一覧をカードで出し、押された業務の最初の画面へ進む。メニューの起点なので戻るボタン・フッターはない。
+ * ロジックは HomePage.ts（useHomePage）、メニューの定義は menuItems.ts。
+ */
 import PageLayout from '@/layouts/PageLayout.vue'
 import { useHomePage } from './HomePage'
 

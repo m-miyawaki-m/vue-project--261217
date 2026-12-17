@@ -1,3 +1,8 @@
+/**
+ * 読み取り画面（`/scan`）の画面ロジック（方針書 12.3、12.6）。
+ *
+ * @packageDocumentation
+ */
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import type { FooterItem } from '@/layouts/PageFooter'
@@ -9,9 +14,32 @@ import { SCAN_MODE_LABELS, type RfidPower, type ScanItem, type ScanMode } from '
 import { addScanItem, scanButtonOf, scanItemKind } from './scanItems'
 import { useScanDevice } from './useScanDevice'
 
+/** RFID の出力の表示名 */
 const POWER_LABELS: Record<RfidPower, string> = { high: '強', middle: '中', low: '弱' }
 
-/** 読み取り画面（方針書 12.3、12.6）。呼び出し元がクエリで渡した ScanRequest に従って動く */
+/**
+ * 読み取り画面のロジック。呼び出し元がクエリで渡した ScanRequest に従って動く。
+ *
+ * - フッターの「読み取り」で 1 回読み、結果を一覧に足す（1 件モードなら置き換え）。RFID は開始／停止の連続読み取り。
+ * - OCR の結果は行を押すと手直しできる（空にした行は消える）。
+ * - 「確定」で結果をストアに置いて呼び出し元へ戻る。`link` 指定時は「紐づけへ」で紐づけ画面へ進む。
+ * - 画面を離れるときは RFID の読み取りを必ず止める。
+ *
+ * @returns 表示に使う値と操作。
+ * - `title` … ヘッダーのタイトル
+ * - `mode` / `modeOptions` / `showModeToggle` … 今のモード、モード切替の選択肢、切替を出すか（モードが 2 つ以上）
+ * - `items` … 読み取り結果の一覧
+ * - `busy` … 読み取り中（1 回読み・RFID 連続読み取り）か
+ * - `countText` … 一覧の見出し（「読み取り結果 n 件」／「読み取り中… n 件」）
+ * - `deviceLabel` / `deviceError` … 使っているデバイスの表示、使えないときのメッセージ
+ * - `rfidRunning` … RFID の連続読み取り中か
+ * - `editingIndex` … OCR の手直し中の行の位置（なければ null）
+ * - `footerItems` … フッター項目（キャンセル／読み取り／確定または紐づけへ／RFID の出力設定）
+ * - `scanItemKind(item)` … 一覧の 2 行目に出す種類
+ * - `onRemove(index)` … 行を消す
+ * - `onRowClick(index)` … 行を押したとき（OCR の行なら手直しの開始・終了）
+ * - `onEditDone()` … 手直しの完了（前後の空白を取り、空の行を消す）
+ */
 export function useScanPage() {
   // 1. 依存
   const route = useRoute()
@@ -43,21 +71,36 @@ export function useScanPage() {
   const footerItems = computed<FooterItem[]>(() => buildFooter())
 
   // 4. 関数
+  /**
+   * 読み取った 1 件を一覧に足す（デバイスのトリガーキーからも呼ばれる）。
+   *
+   * @param item - 読み取り結果
+   */
   function addItem(item: ScanItem) {
     items.value = addScanItem(items.value, item, multiple.value)
   }
 
+  /**
+   * 行を消す。
+   *
+   * @param index - 消す行の位置
+   */
   function onRemove(index: number) {
     editingIndex.value = null
     items.value = items.value.filter((_, i) => i !== index)
   }
 
-  /** OCR の結果だけ、行を押すと手直しできる */
+  /**
+   * OCR の結果だけ、行を押すと手直しできる（もう一度押すと手直しを終える）。読み取り中は何もしない。
+   *
+   * @param index - 押された行の位置
+   */
   function onRowClick(index: number) {
     if (items.value[index]?.mode !== 'ocr' || busy.value) return
     editingIndex.value = editingIndex.value === index ? null : index
   }
 
+  /** 手直しの完了 */
   function onEditDone() {
     // 手直しで空にした行は消す
     items.value = items.value
@@ -66,6 +109,7 @@ export function useScanPage() {
     editingIndex.value = null
   }
 
+  /** 「読み取り」ボタン。1 回読む（RFID なら開始／停止を切り替える）。読めなければ知らせる */
   async function onScan() {
     if (mode.value === 'rfid') return toggleRfid()
     const engine = getEngine(mode.value)
@@ -82,6 +126,7 @@ export function useScanPage() {
     }
   }
 
+  /** RFID の連続読み取りを開始／停止する */
   async function toggleRfid() {
     const engine = getEngine('rfid')
     if (rfidRunning.value) {
@@ -99,10 +144,12 @@ export function useScanPage() {
     }
   }
 
+  /** キャンセル。結果を返さずに戻る */
   function onCancel() {
     router.back()
   }
 
+  /** 確定（または紐づけへ）。結果をストアに置いて戻る、または紐づけ画面へ進む */
   function onConfirm() {
     if (request.link) {
       // 紐づけ画面で入力した ID があれば（読み取りに戻ったとき）それを引き継ぐ
@@ -114,6 +161,11 @@ export function useScanPage() {
     router.back()
   }
 
+  /**
+   * フッター項目を作る（モード・読み取り中かどうかで変わる）。
+   *
+   * @returns フッター項目
+   */
   function buildFooter(): FooterItem[] {
     const button = scanButtonOf(mode.value, rfidRunning.value)
     const list: FooterItem[] = [

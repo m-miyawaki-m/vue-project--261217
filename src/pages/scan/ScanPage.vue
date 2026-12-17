@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 読み取り画面（`/scan`。方針書 12.3）。バーコード／QR／OCR／RFID の共通画面。
+ *
+ * 呼び出し元が `openScan()` で渡したパラメータ（使えるモード・複数件か・受け取り先など）に従って動く。
+ * プレビューは置かず、フッターの「読み取り」で読むたびに結果が一覧に追加される。OCR の結果は行を押して手直しできる。
+ * ロジックは ScanPage.ts（useScanPage）。
+ */
 import BaseButtonToggle from '@/components/base/BaseButtonToggle.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'
