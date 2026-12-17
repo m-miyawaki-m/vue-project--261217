@@ -11,7 +11,7 @@
 | スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
 | レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
-| フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる（4.6） |
+| フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
@@ -293,13 +293,20 @@ export function usePageLayout(props: PageLayoutProps) {
 
 フッターは画面ごとに中身が違うが、**部品は `PageFooter` 1 つ**を全画面で使う。画面の `.ts` が「フッター項目の定義配列」を作って `PageLayout` の `footerItems` に渡すだけにする。
 
+**見た目はアイコン主体・最大 5 個**
+
+- フッターは**アイコン＋小さなラベル（11px 程度）を均等幅で横に並べる**形に統一する。種類（nav / sheet / action）が違っても見た目は同じ形。
+- 並べるのは**最大 5 個**。6 個以上必要なときは、5 個目を `sheet`（「その他」）にして残りをボトムシートに入れる。
+- 画面の主な操作（検索、登録など）の `action` は `emphasis: true` でアイコンを強調色（primary）にし、1 画面に 1 つまでとする。
+- テキストだけの横長ボタンはフッターに置かない（確定ボタンなどが必要な場合は main 側に置く）。
+
 **フッター項目は 3 種類**（1 つのフッターに混在してよい）
 
-| kind | 見た目 | 押したとき | 例 |
-| --- | --- | --- | --- |
-| `nav` | アイコン＋小さなラベル | 指定の画面へ遷移 | ホーム、一覧へ |
-| `sheet` | アイコン＋小さなラベル | 下からメニュー（`v-bottom-sheet` + `v-list`）を表示し、選んだ項目で遷移または処理 | 「その他」メニュー |
-| `action` | ボタン（`BaseButton`） | 画面の関数を実行 | 検索、クリア、登録 |
+| kind | 押したとき | 例 |
+| --- | --- | --- |
+| `nav` | 指定の画面へ遷移 | ホーム、一覧へ |
+| `sheet` | 下からメニュー（`v-bottom-sheet` + `v-list`）を表示し、選んだ項目で遷移または処理 | 「その他」メニュー |
+| `action` | 画面の関数を実行 | 検索、クリア、登録 |
 
 ```ts
 // src/layouts/PageFooter.ts（型の部分）
@@ -318,18 +325,21 @@ export type FooterItem =
   | { kind: 'sheet'; icon: string; label: string; title?: string; entries: FooterSheetEntry[] }
   | {
       kind: 'action'
+      icon: string
       label: string
-      icon?: string
-      buttonKind?: 'primary' | 'secondary' | 'danger'   // BaseButton の kind
+      emphasis?: boolean        // 主な操作。アイコンを primary 色にする（1 画面 1 つまで）
       disabled?: boolean
       loading?: boolean
       onClick: () => void
     }
+
+export const FOOTER_MAX_ITEMS = 5
 ```
 
 **描画のルール（PageFooter 内部）**
 
-- `v-footer app` の中に左から順に並べる。`nav` / `sheet` はアイコンボタン（`BaseIconButton` の縦並び表示）、`action` は残りの幅を分け合う `BaseButton`。
+- `v-footer app` の中に、全項目を**均等幅**で左から順に並べる。各項目は `BaseIconButton` の縦並び表示（アイコン 24px ＋ ラベル）で、タップ領域は 48px 以上。
+- 項目が 5 個を超えて渡されたら、開発時は console に警告を出し、6 個目以降は表示しない（定義側で「その他」にまとめる）。
 - `sheet` を押すと `v-bottom-sheet` を開き、`entries` を `v-list` で表示する。項目を選んだらシートを閉じてから遷移／処理する。
 - 遷移・シートの開閉などのロジックは `PageFooter.ts` の `usePageFooter(props)` に置く。
 - 項目が空ならフッター自体を出さない（`main` の余白も自動で消える）。
@@ -342,8 +352,8 @@ export type FooterItem =
 // src/features/customer/search/CustomerSearchPage.ts（抜粋）
 const footerItems = computed<FooterItem[]>(() => [
   { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
-  { kind: 'action', label: 'クリア', buttonKind: 'secondary', onClick: onClear },
-  { kind: 'action', label: '検索', icon: 'mdi-magnify', loading: loading.value, onClick: onSearch },
+  { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
+  { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
 ])
 ```
 
@@ -639,7 +649,7 @@ const model = defineModel<T | null>()
 | --- | --- | --- |
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action） |
+| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
 | 詳細 | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、その他（sheet） |
@@ -711,8 +721,8 @@ export function useCustomerSearchPage() {
   // フッター項目（onClear / onSearch を参照するので関数の後に置く）
   const footerItems = computed<FooterItem[]>(() => [
     homeItem,
-    { kind: 'action', label: 'クリア', buttonKind: 'secondary', onClick: onClear },
-    { kind: 'action', label: '検索', icon: 'mdi-magnify', loading: loading.value, onClick: onSearch },
+    { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
+    { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
   ])
 
   // 6. return
@@ -989,6 +999,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
+- フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
 - 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
