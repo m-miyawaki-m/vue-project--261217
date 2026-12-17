@@ -49,11 +49,15 @@ export function useScanPage() {
   const request = parseScanQuery(route.query)
 
   // 2. 状態
+  /** 今の読み取りモード（初期値は initialMode、なければ使えるモードの先頭） */
   const mode = ref<ScanMode>(request.initialMode ?? request.modes[0]!)
-  // 紐づけ画面から「読み取りに戻る」で戻ったときは、一覧を引き継ぐ（12.7）
+  /** 読み取り結果の一覧。紐づけ画面から「読み取りに戻る」で戻ったときは、一覧を引き継ぐ（12.7） */
   const items = ref<ScanItem[]>(request.link && store.linkRequest ? [...store.linkItems] : [])
+  /** 1 回読み取りの最中か（読み取りボタンをくるくる表示にする） */
   const scanning = ref(false)
+  /** RFID の連続読み取り中か */
   const rfidRunning = ref(false)
+  /** RFID の出力（呼び出し元が初期値を渡したときだけ「その他」から変えられる） */
   const rfidPower = ref<RfidPower | undefined>(request.rfidPower)
   /** OCR の手直し中の行の位置 */
   const editingIndex = ref<number | null>(null)
@@ -63,11 +67,15 @@ export function useScanPage() {
   const title = request.title ?? '読み取り'
   const modeOptions = request.modes.map((m) => ({ title: SCAN_MODE_LABELS[m], value: m }))
   const showModeToggle = request.modes.length > 1
+  /** 複数件モードか（呼び出し元が multiple を指定したとき、または RFID のとき） */
   const multiple = computed(() => request.multiple === true || mode.value === 'rfid')
+  /** 読み取り中か（1 回読み・連続読み取りのどちらか）。モード切替・削除・確定を押せなくする */
   const busy = computed(() => scanning.value || rfidRunning.value)
+  /** 一覧の見出し（RFID の読み取り中は「読み取り中… n 件」と大きく出す） */
   const countText = computed(() =>
     rfidRunning.value ? `読み取り中… ${items.value.length} 件` : `読み取り結果 ${items.value.length} 件`,
   )
+  /** フッター項目（モード・読み取り中かどうかで作り直す。buildFooter） */
   const footerItems = computed<FooterItem[]>(() => buildFooter())
 
   // 4. 関数
@@ -194,6 +202,10 @@ export function useScanPage() {
   }
 
   // 5. ライフサイクル
+  /**
+   * 画面を離れる直前: RFID の読み取り中なら止めてから離れる（12.6）。
+   * 紐づけ画面へ進むとき以外は、紐づけの引き継ぎ（ストアの linkRequest / linkItems）を消す。
+   */
   onBeforeRouteLeave(async (to) => {
     // 読み取り中なら必ず止めてから離れる（12.6）
     if (rfidRunning.value) {

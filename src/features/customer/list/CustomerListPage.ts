@@ -31,6 +31,11 @@ export function useCustomerListPage() {
   const { listItems: rows, searched } = storeToRefs(useCustomerStore())
 
   // 4. 関数
+  /**
+   * カードが押されたとき: その顧客の詳細へ進む。
+   *
+   * @param item - 押されたカードの顧客
+   */
   function onSelect(item: CustomerListItemView) {
     router.push({ name: 'customer-detail', params: { id: item.id } })
   }

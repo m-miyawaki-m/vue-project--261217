@@ -63,7 +63,9 @@ export function useScanDevice(mode: Ref<ScanMode>, onTrigger: (item: ScanItem) =
     }
   }
 
+  /** モードが変わったとき（と画面表示直後）: そのモードに使うデバイスを選び直す */
   watch(mode, (m) => void select(m), { immediate: true })
+  /** 画面を閉じるとき: トリガーキーの購読を解除し、デバイスを閉じる */
   onBeforeUnmount(() => void release())
 
   return { deviceLabel, deviceError }

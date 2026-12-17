@@ -80,10 +80,13 @@ export function usePageFooter(props: PageFooterProps) {
   const router = useRouter()
 
   // 2. 状態
+  /** ボトムシートを開いているか */
   const sheetOpen = ref(false)
+  /** 開いているシートの項目（kind: 'sheet'。なければ null） */
   const activeSheet = ref<Extract<FooterItem, { kind: 'sheet' }> | null>(null)
 
   // 3. 算出
+  /** 表示する項目（先頭から最大 FOOTER_MAX_ITEMS 個。超えたら開発時だけ警告） */
   const visibleItems = computed(() => {
     if (import.meta.env.DEV && props.items.length > FOOTER_MAX_ITEMS) {
       console.warn(`[PageFooter] フッター項目は最大 ${FOOTER_MAX_ITEMS} 個です。6 個目以降は表示しません。`)
@@ -92,6 +95,11 @@ export function usePageFooter(props: PageFooterProps) {
   })
 
   // 4. 関数
+  /**
+   * 項目が押されたとき: disabled なら何もしない。nav は遷移、sheet はシートを開く、action は onClick を呼ぶ。
+   *
+   * @param item - 押された項目
+   */
   function onItemClick(item: FooterItem) {
     if (item.disabled) return
     switch (item.kind) {
@@ -108,6 +116,11 @@ export function usePageFooter(props: PageFooterProps) {
     }
   }
 
+  /**
+   * シートの行が押されたとき: シートを閉じてから、遷移（to）または onClick を呼ぶ。
+   *
+   * @param entry - 押された行
+   */
   function onSheetEntryClick(entry: FooterSheetEntry) {
     // シートを閉じてから遷移／処理する
     sheetOpen.value = false

@@ -15,7 +15,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - 開発サーバー: `npm run dev`
 - 型チェック: `npm run type-check`
 - ビルド（型チェック込み）: `npm run build`
-- 仕様書の生成: `npm run docs`（`docs/reference/html/index.html` をブラウザで開く。Markdown は `docs/reference/markdown/`、Vue 部品は `docs/reference/components.md`）
+- 仕様書の生成: `npm run docs`（`docs/reference/html/index.html` をブラウザで開く。Markdown は `docs/reference/markdown/`、Vue 部品は `docs/reference/components.md`、useXxx・ストアの中の処理は `docs/reference/logic.md`）
 - TSDoc の抜けチェック: `npm run docs:check`
 
 ## Code Style
@@ -23,7 +23,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - **REQUIRED**: 画面から `v-btn` 等を直接使わず `components/base/` の `Base〜` を使う（方針書 8 章）
 - **REQUIRED**: ストアはデータ置き場（state・setter・reset）のみ。通信・型変換は `features/<業務>/api.ts`（方針書 6 章、13 章）
 - **REQUIRED**: 関数は 50 行以内、ファイルは 300 行以内を目安に分割（コメント行は数えない）
-- **REQUIRED**: すべての関数・型・ストア・composable・コンポーネント（props / emits / slots / v-model）に日本語の TSDoc を厚めに書く。書き方は方針書 16 章と `.claude/rules/documentation.md`
+- **REQUIRED**: すべての関数・型・ストア・composable・コンポーネント（props / emits / slots / v-model）、および `useXxx()`・ストアの中の状態・算出値・関数・watch / onMounted などに日本語の TSDoc を厚めに書く。書き方は方針書 16 章と `.claude/rules/documentation.md`
 - 命名は方針書 7 章。`features/A` から `features/B` を import しない
 - コード中のコメントとコミットメッセージの本文は日本語（方針書・既存コミットに合わせる）。コミットの種別は Conventional Commits（`feat:` `fix:` `docs:` など）
 

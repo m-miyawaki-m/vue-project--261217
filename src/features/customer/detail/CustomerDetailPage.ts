@@ -79,21 +79,29 @@ export function useCustomerDetailPage(props: { id: string }) {
   // 2. 状態（編集中の値は画面だけで持つ。方針書 6.2）
   /** 表示モード／編集モード */
   const mode = ref<'view' | 'edit'>('view')
+  /** フォームの参照（編集モードの入力チェックに使う） */
   const form = ref<VForm>()
+  /** 編集中の入力項目（表示モードでは null） */
   const input = ref<CustomerDetailInput | null>(null)
   /** 編集開始時の値（元に戻す・変更の検知に使う） */
   const original = ref<CustomerDetailInput | null>(null)
+  /** 保存中か（二重押しを防ぎ、保存ボタンを処理中表示にする） */
   const saving = ref(false)
 
   // 3. 算出
   /** ストアの詳細が別の顧客のもの（前に開いた顧客）なら出さない */
   const view = computed(() => (store.detail?.id === props.id ? store.detail : null))
+  /** 変更しない項目の行（読み込み前は空） */
   const fixedRows = computed(() => (view.value ? toFixedRows(view.value) : []))
+  /** 取引状況の選択肢（未取得なら空） */
   const statuses = computed(() => options.value?.statuses ?? [])
+  /** 編集モードか */
   const isEditing = computed(() => mode.value === 'edit')
+  /** 変更があるか（編集モードで、入力が編集開始時の値と違う）。キャンセル・離脱の確認と、保存・元に戻すの活性に使う */
   const isDirty = computed(
     () => isEditing.value && JSON.stringify(input.value) !== JSON.stringify(original.value),
   )
+  /** ヘッダーのタイトル（編集中は「顧客詳細（編集中）」） */
   const title = computed(() => (isEditing.value ? '顧客詳細（編集中）' : '顧客詳細'))
   const fieldRules: Readonly<Record<'nextVisitDate' | 'memo', Rule[]>> = {
     nextVisitDate: [rules.date()],
@@ -167,14 +175,17 @@ export function useCustomerDetailPage(props: { id: string }) {
   }
 
   // 5. ライフサイクル
+  /** 変更があるまま画面を離れようとしたら「破棄しますか？」を確認する */
   useLeaveGuard(isDirty)
+  /** 画面表示時: 顧客詳細を読み込む */
   onMounted(() => load(props.id))
-  // 同じ画面のまま別の顧客に切り替わったとき（ルートの再利用）も読み直す
+  /** 顧客ID が変わったとき: 同じ画面のまま別の顧客に切り替わった（ルートの再利用）ので読み直す */
   watch(
     () => props.id,
     (id) => load(id),
   )
 
+  /** フッター項目（表示モードと編集モードで切り替える） */
   const footerItems = computed<FooterItem[]>(() =>
     isEditing.value ? editFooter() : viewFooter(),
   )

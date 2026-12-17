@@ -23,9 +23,12 @@ export function useAppNotifier() {
   const notify = useNotifyStore()
   const { snackbarOpen, snackbarMessage, snackbarType, dialog } = storeToRefs(notify)
 
+  /** ダイアログを開いているか（dialog があれば true） */
   const dialogOpen = computed(() => dialog.value !== null)
 
+  /** OK ボタン: ダイアログを閉じ、待っている側に true を返す */
   const onOk = () => notify.closeDialog(true)
+  /** キャンセルボタン: ダイアログを閉じ、待っている側に false を返す */
   const onCancel = () => notify.closeDialog(false)
 
   return { snackbarOpen, snackbarMessage, snackbarType, dialog, dialogOpen, onOk, onCancel }

@@ -46,11 +46,15 @@ export function usePageLayout(props: PageLayoutProps) {
   const apiStatus = useApiStatus()
 
   // 3. 算出
+  /** ヘッダーのタイトル（props.title → route.meta.title → 空文字 の順） */
   const pageTitle = computed(() => props.title ?? route.meta.title ?? '')
+  /** 進捗バーを出すか（props.loading または callApi の通信中） */
   const busy = computed(() => props.loading || apiStatus.busy)
+  /** フッター項目が 1 つ以上あるか（なければフッターを出さない） */
   const hasFooter = computed(() => (props.footerItems?.length ?? 0) > 0)
 
   // 4. 関数
+  /** 戻る: 履歴があれば 1 つ戻り、なければ meta.parent の画面へ、それもなければホームへ */
   function goBack() {
     if (window.history.state?.back) {
       router.back()

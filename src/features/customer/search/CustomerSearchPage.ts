@@ -76,11 +76,15 @@ export function useCustomerSearchPage() {
   const { searchInput: condition, openGroups, options } = storeToRefs(store)
 
   // 2. 状態
+  /** フォームの参照（入力チェック validate / resetValidation に使う） */
   const form = ref<VForm>()
+  /** 検索中か（二重押しを防ぎ、進捗バーと検索ボタンの処理中表示に使う） */
   const loading = ref(false)
 
   // 3. 算出
+  /** 地区の選択肢（未取得なら空） */
   const areas = computed(() => options.value?.areas ?? [])
+  /** 担当者の選択肢（未取得なら空） */
   const staffs = computed(() => options.value?.staffs ?? [])
 
   /** グループごとの入力済み件数（閉じた見出しに出す） */
@@ -160,11 +164,14 @@ export function useCustomerSearchPage() {
   }
 
   // 5. ライフサイクル・受け取り
+  /** 読み取り画面から戻ったとき: 顧客コードの読み取り結果（先頭の 1 件）を顧客コード欄に入れる */
   useScanResult(SCAN_TARGET, (result) => {
     condition.value.code = result.items[0]?.value ?? ''
   })
+  /** 画面表示時: プルダウンの選択肢を取得する（ストアにあれば取得しない） */
   onMounted(loadOptions)
 
+  /** フッター項目（ホーム／クリア／検索）。検索中は検索ボタンを処理中表示にする */
   const footerItems = computed<FooterItem[]>(() => [
     homeItem,
     { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
