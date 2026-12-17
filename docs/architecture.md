@@ -9,6 +9,7 @@
 | 画面遷移 | `App（起動画面）→ Home（メニュー）→ 業務（検索 → 一覧 → 詳細）`。vue-router（Capacitor 前提で hash 履歴） |
 | 画面サイズ | スマホ縦画面（幅 360〜430px）を基準に作る。PC で開いても幅 430px に固定して中央表示 |
 | スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
+| UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
 | レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer の 3 スロット）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
@@ -79,6 +80,12 @@ src/
 │        ├─ CustomerDetailPage.vue
 │        └─ CustomerDetailPage.ts
 ├─ components/                  # 複数画面で使う部品（Vuetify の組み合わせのみ）
+│  ├─ base/                     # Vuetify 部品のラッパー（8 章）
+│  │  ├─ BaseButton.vue
+│  │  ├─ BaseSwitch.vue
+│  │  ├─ BaseSelect.vue
+│  │  ├─ BaseTextField.vue
+│  │  └─ ...
 │  ├─ CardList.vue              # カード型一覧（全業務の一覧画面で使う）
 │  └─ CardList.ts
 ├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
@@ -186,6 +193,7 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 ```vue
 <!-- src/layouts/PageLayout.vue -->
 <script setup lang="ts">
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import { usePageLayout, type PageLayoutProps } from './PageLayout'
 
 const props = withDefaults(defineProps<PageLayoutProps>(), { showBack: true, loading: false })
@@ -196,7 +204,7 @@ const { pageTitle, goBack } = usePageLayout(props)
   <slot name="header">
     <v-app-bar color="primary" density="comfortable">
       <template v-if="showBack" #prepend>
-        <v-btn icon="mdi-arrow-left" @click="goBack" />
+        <BaseIconButton icon="mdi-arrow-left" @click="goBack" />
       </template>
       <v-app-bar-title>{{ pageTitle }}</v-app-bar-title>
       <template #append>
@@ -314,7 +322,7 @@ import { ref } from 'vue'
 import type { CustomerCondition, CustomerRow } from './types'
 import { searchCustomers } from './api'
 
-const emptyCondition = (): CustomerCondition => ({ name: '', kana: '', area: null })
+const emptyCondition = (): CustomerCondition => ({ name: '', kana: '', area: null, activeOnly: false })
 
 export const useCustomerStore = defineStore('customer', () => {
   const condition = ref<CustomerCondition>(emptyCondition())
@@ -349,7 +357,8 @@ export const useCustomerStore = defineStore('customer', () => {
 | 画面のスクリプト | 画面と同名 `.ts` | `CustomerSearchPage.ts` |
 | 画面の composable | `use` + 画面名 | `useCustomerSearchPage` |
 | レイアウト | PascalCase + `Layout` | `PageLayout.vue` |
-| 共通部品 | PascalCase、2 語以上 | `ConfirmDialog.vue` |
+| Vuetify ラッパー | `Base` + 役割（`components/base/`） | `BaseButton.vue`, `BaseSelect.vue` |
+| 共通部品 | PascalCase、2 語以上 | `CardList.vue` |
 | 共通 composable | `use` + 機能 | `useLoading.ts` |
 | ストア | `use<業務>Store` / id は業務名 | `useCustomerStore` / `'customer'` |
 | ルート name | `<業務>-<画面種別>`（kebab-case） | `customer-search` |
@@ -360,18 +369,113 @@ export const useCustomerStore = defineStore('customer', () => {
 
 ---
 
-## 8. 画面ごとの Vuetify 部品の使い分け
+## 8. UI 部品（Vuetify のラッパーコンポーネント）
+
+### 8.1 方針
+
+画面に置く UI 部品（ボタン、トグル、プルダウン、入力欄など）は、**Vuetify 部品を 1 対 1 でラップした共通部品 `Base〜` を使う**。画面から `v-btn` `v-select` などを直接使わない。
+
+狙い:
+
+- 見た目（色・variant・density・サイズ）をラッパーの中で決めるので、全画面で揃い、変更も 1 か所で済む。
+- 「主ボタン／副ボタン／危険ボタン」のように**業務の言葉で使い分けられる props** を用意できる。
+- Vuetify の将来のバージョンアップ（4 系など）の影響をラッパー内に閉じ込められる。
+
+### 8.2 ラッパー一覧（初版）
+
+| 部品 | ラップ元 | 独自 props（例） | 用途 |
+| --- | --- | --- | --- |
+| `BaseButton` | `v-btn` | `kind: 'primary' \| 'secondary' \| 'danger'` | ボタン全般 |
+| `BaseIconButton` | `v-btn`（icon） | `icon` | ヘッダーの戻る・アクション |
+| `BaseSwitch` | `v-switch` | `label` | ON/OFF トグル |
+| `BaseButtonToggle` | `v-btn-toggle` | `options` | 2〜4 択の切り替え |
+| `BaseCheckbox` | `v-checkbox` | `label` | チェックボックス |
+| `BaseRadioGroup` | `v-radio-group` + `v-radio` | `options` | 単一選択（選択肢が少ない） |
+| `BaseSelect` | `v-select` | `options`, `clearable` | プルダウン |
+| `BaseAutocomplete` | `v-autocomplete` | `options` | 入力補完付きプルダウン（選択肢が多い） |
+| `BaseTextField` | `v-text-field` | `label`, `rules` | 1 行入力 |
+| `BaseTextarea` | `v-textarea` | `label` | 複数行入力 |
+| `BaseConfirmDialog` | `v-dialog` + `v-card` | `title`, `message` | 確認ダイアログ |
+| `BaseSnackbar` | `v-snackbar` | `type: 'success' \| 'error'` | 通知 |
+
+日付入力など、必要になった部品はその時点で `Base〜` を追加する。
+
+### 8.3 直接使ってよい Vuetify 部品
+
+ラップしなくてよいのは**レイアウト・構造用**の部品だけ:
+`v-container` `v-row` `v-col` `v-spacer` `v-divider` `v-form` `v-main` `v-card`（表示枠として）`v-list` / `v-list-item`（表示用）`v-alert` `v-progress-linear` `v-icon`
+
+`PageLayout` と `CardList` の内部では Vuetify 部品を直接使ってよい（これら自体が共通部品のため）。
+
+### 8.4 ラッパーの作り方
+
+- `v-model` は `defineModel()` で受ける。
+- 見た目の固定値（`variant`, `density`, `color`, `size` 等）はラッパー内で指定する。
+- 独自 props 以外の属性（`label`, `rules`, `disabled`, `loading`, イベントなど）は `$attrs` でそのまま Vuetify 部品に渡す（`inheritAttrs` は既定のまま）。
+- スロットも全部そのまま渡す。
+- ラッパーにロジック（`kind` → 色の変換など）がある場合は画面と同じく同名 `.ts`（`useBaseButton()`）に書く。ただ渡すだけのラッパーは `.vue` のみでよい。
+
+```vue
+<!-- src/components/base/BaseButton.vue -->
+<script setup lang="ts">
+import { useBaseButton, type BaseButtonProps } from './BaseButton'
+
+const props = withDefaults(defineProps<BaseButtonProps>(), { kind: 'primary', block: false })
+const { color, variant } = useBaseButton(props)
+</script>
+
+<template>
+  <v-btn :color="color" :variant="variant" :block="block" size="large">
+    <template v-for="(_, name) in $slots" #[name]="slotProps">
+      <slot :name="name" v-bind="slotProps ?? {}" />
+    </template>
+  </v-btn>
+</template>
+```
+
+```ts
+// src/components/base/BaseButton.ts
+import { computed } from 'vue'
+
+export interface BaseButtonProps {
+  kind?: 'primary' | 'secondary' | 'danger'
+  block?: boolean
+}
+
+export function useBaseButton(props: BaseButtonProps) {
+  const color = computed(() => (props.kind === 'danger' ? 'error' : 'primary'))
+  const variant = computed(() => (props.kind === 'secondary' ? 'outlined' : 'flat'))
+  return { color, variant }
+}
+```
+
+```vue
+<!-- src/components/base/BaseSelect.vue -->
+<script setup lang="ts" generic="T">
+defineProps<{ options: { title: string; value: T }[] }>()
+const model = defineModel<T | null>()
+</script>
+
+<template>
+  <v-select v-model="model" :items="options" item-title="title" item-value="value" variant="outlined" density="comfortable">
+    <template v-for="(_, name) in $slots" #[name]="slotProps">
+      <slot :name="name" v-bind="slotProps ?? {}" />
+    </template>
+  </v-select>
+</template>
+```
+
+### 8.5 画面ごとの部品の使い分け
 
 | 画面 | main | footer |
 | --- | --- | --- |
-| App（最初の画面） | アプリ名・ロゴ、`v-btn`「開始」 | なし |
+| App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + `v-text-field` / `v-select` / `v-autocomplete` | `v-btn`「クリア」「検索」 |
+| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `BaseButton`「クリア」「検索」 |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。10 章） | 件数表示 |
-| 詳細 | `v-card` + `v-list`（項目名: 値） | `v-btn`「編集」等（必要に応じて） |
-| 共通 | 確認は `v-dialog`、通知は `v-snackbar`、読み込み中は `v-progress-linear` | |
+| 詳細 | `v-card` + `v-list`（項目名: 値） | `BaseButton`「編集」等（必要に応じて） |
+| 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
-- 見た目の既定値（`v-text-field` の `variant`、`density` 等）は `plugins/vuetify.ts` の `defaults` で一括指定し、画面ごとに書かない。
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
 
 ---
@@ -382,6 +486,10 @@ export const useCustomerStore = defineStore('customer', () => {
 <!-- src/features/customer/search/CustomerSearchPage.vue -->
 <script setup lang="ts">
 import PageLayout from '@/layouts/PageLayout.vue'
+import BaseButton from '@/components/base/BaseButton.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
+import BaseSwitch from '@/components/base/BaseSwitch.vue'
+import BaseTextField from '@/components/base/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
 const { form, condition, areas, rules, onClear, onSearch, loading } = useCustomerSearchPage()
@@ -390,15 +498,16 @@ const { form, condition, areas, rules, onClear, onSearch, loading } = useCustome
 <template>
   <PageLayout :loading="loading">
     <v-form ref="form" @submit.prevent="onSearch">
-      <v-text-field v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
-      <v-text-field v-model="condition.kana" label="カナ" />
-      <v-select v-model="condition.area" label="地域" :items="areas" clearable />
+      <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
+      <BaseTextField v-model="condition.kana" label="カナ" />
+      <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
+      <BaseSwitch v-model="condition.activeOnly" label="取引中のみ" />
     </v-form>
 
     <template #footer>
       <v-row dense>
-        <v-col><v-btn block variant="outlined" @click="onClear">クリア</v-btn></v-col>
-        <v-col><v-btn block color="primary" :loading="loading" @click="onSearch">検索</v-btn></v-col>
+        <v-col><BaseButton kind="secondary" block @click="onClear">クリア</BaseButton></v-col>
+        <v-col><BaseButton block :loading="loading" @click="onSearch">検索</BaseButton></v-col>
       </v-row>
     </template>
   </PageLayout>
@@ -422,7 +531,7 @@ export function useCustomerSearchPage() {
 
   // 2. 状態
   const form = ref<VForm>()
-  const areas = ['北海道', '東北', '関東', '中部', '近畿', '中国', '四国', '九州']
+  const areas = ['北海道', '東北', '関東', '中部', '近畿', '中国', '四国', '九州'].map((a) => ({ title: a, value: a }))
 
   // 4. 関数
   function onClear() {
@@ -560,6 +669,7 @@ export function useCustomerListPage() {
 - 「App」は最初に表示する画面。そこから Home（＝メニュー画面）へ遷移する。
 - 最終的には Capacitor でネイティブアプリ化する。当面は画面レイアウトのみ、スマホサイズで作る。
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
+- 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 
 未決:
 
