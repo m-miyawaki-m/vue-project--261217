@@ -11,6 +11,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - ESLint・Prettier・Vitest は**まだ入れていない**（実装がそろった後に導入する予定）
 
 ## Common Commands
+- 依存のインストール: `npm ci`（`npm install` は lock を書き換えるので、依存を追加・更新するときだけ使う。Node 22 系・npm 10 系に固定＝`.nvmrc`・`engines`・`.npmrc` の `engine-strict`）
 - 開発サーバー: `npm run dev`
 - 型チェック: `npm run type-check`
 - ビルド（型チェック込み）: `npm run build`
