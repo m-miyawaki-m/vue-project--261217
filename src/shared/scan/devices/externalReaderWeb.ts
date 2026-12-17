@@ -7,10 +7,10 @@ import { WebPlugin } from '@capacitor/core'
 import type { ExternalReaderPlugin, ExternalReadResult } from './externalReader'
 
 /**
- * ブラウザ用の ExternalReader。外部機器はブラウザから使えないので、常に「使えない」を返す。
+ * ブラウザ用の ExternalReader。メーカー SDK はブラウザから使えないので、カメラ・付属機器とも常に「使えない」を返す。
  *
  * `getDevice()` はブラウザでは仮実装（mockDevice）を使うため、通常はここまで来ない。
- * `VITE_SCAN_DEVICE=real` で実機の選び方を試すときに、外部機器を飛ばして次の候補へ進ませるために使う。
+ * `VITE_SCAN_DEVICE=real` で実機の選び方を試すときに、SDK のデバイスを飛ばすために使う（結果として「読み取り機器が使えません」になる）。
  */
 export class ExternalReaderWeb extends WebPlugin implements ExternalReaderPlugin {
   /**
@@ -43,7 +43,7 @@ export class ExternalReaderWeb extends WebPlugin implements ExternalReaderPlugin
    * @throws ブラウザでは常に「使えない」エラー（Capacitor の unavailable）
    */
   async startInventory(): Promise<void> {
-    throw this.unavailable('外部機器はブラウザでは使えません')
+    throw this.unavailable('メーカー SDK はブラウザでは使えません')
   }
 
   /** 何もしない */

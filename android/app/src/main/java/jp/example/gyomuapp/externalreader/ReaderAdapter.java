@@ -4,9 +4,9 @@ package jp.example.gyomuapp.externalreader;
  * 1 つのメーカー SDK（カメラ・付属機器）を包むアダプターの共通の形（方針書 12.8）。
  *
  * <p>SDK ごとに違うクラス名・メソッド名・コールバックの形をアダプターの中に閉じ込め、
- * {@link ExternalReaderPlugin} からは同じ形に見えるようにする。SDK を替えるときは、このインターフェースを実装した
- * {@code XxxReaderAdapter}（と、SDK の型を {@link ReadResult} に直す {@code XxxResultMapper}）を足し、
- * {@link ExternalReaderPlugin#load()} で使うアダプターを差し替えるだけにする。
+ * {@link ExternalReaderPlugin} からは同じ形に見えるようにする。SDK はカメラ用と付属機器用の 2 つで、
+ * それぞれ {@code camera/}・{@code device/} のアダプター（と SDK の型を {@link ReadResult} に直すマッパー）が包む。
+ * SDK を替えるときは、そのフォルダのアダプターとマッパーだけを直す。
  *
  * <p>約束:
  * <ul>
@@ -17,8 +17,8 @@ package jp.example.gyomuapp.externalreader;
  *
  * <p>実装:
  * <ul>
- *   <li>{@link UnavailableReaderAdapter}: SDK 未配置のときの空実装（今はこれ）</li>
- *   <li>機種が決まったら: {@code XxxReaderAdapter}（付属機器）、必要なら {@code XxxCameraAdapter}（カメラ）</li>
+ *   <li>{@code camera.CameraReaderAdapter}: カメラのメーカー SDK</li>
+ *   <li>{@code device.DeviceReaderAdapter}: 付属機器（RFID・バーコードリーダー等）のメーカー SDK</li>
  * </ul>
  */
 public interface ReaderAdapter {

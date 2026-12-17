@@ -47,4 +47,4 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - `docs/sequences/` 画面ごとのイベントシーケンス図（Mermaid、1 イベント 1 ファイル。画面やイベントを変えたら直す）
 - `docs/reference/` 仕様書（`npm run docs` の生成物。コミットしない）
 - `scripts/` 仕様書の生成・チェック用スクリプト
-- `android/` Capacitor 8 の Android プロジェクト（コミットする）。自作プラグインは `android/app/src/main/java/jp/example/gyomuapp/externalreader/`、メーカー SDK は `android/app/libs/`（方針書 12.8）
+- `android/` Capacitor 8 の Android プロジェクト（コミットする）。自作プラグインは `android/app/src/main/java/jp/example/gyomuapp/externalreader/`（SDK ごとに `camera/`・`device/`）、メーカー SDK は `android/app/libs/`（方針書 12.8）

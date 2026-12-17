@@ -3,19 +3,11 @@
  *
  * @packageDocumentation
  */
-import type { ScanDevice } from './types'
+import { createSdkReaderDevice } from './sdkReaderDevice'
 
 /**
- * 端末カメラ（Capacitor 8 のプラグイン。方針書 12.5）。
+ * 端末カメラ。カメラのメーカー SDK を自作プラグイン ExternalReader（source=camera）で呼ぶ（公式のカメラプラグインは使わない）。
  *
- * バーコード／QR／OCR を読める（RFID は読めない）。
- * TODO(Capacitor 化): ML Kit 等のプラグインを呼ぶ実装に差し替える。今は「使えない」を返す空の実装。
+ * バーコード／QR／OCR を読める（RFID は読めない）。SDK 未配置の今は「使えない」を返す（Android 側 `camera/CameraReaderAdapter.java`）。
  */
-export const cameraDevice: ScanDevice = {
-  kind: 'camera',
-  supports: (mode) => mode !== 'rfid',
-  isAvailable: async () => false,
-  open: async () => {},
-  close: async () => {},
-  scan: async () => null,
-}
+export const cameraDevice = createSdkReaderDevice('camera', 'camera', (mode) => mode !== 'rfid')

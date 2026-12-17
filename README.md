@@ -34,7 +34,7 @@ npm ci
 
 ## Android ビルド（Capacitor 8）
 
-Capacitor 8 に固定（npm の latest は 9 系なので更新するときは `@8` を明示）。公式プラグインは入れていない（カメラ・付属機器はメーカー SDK を自作プラグイン `ExternalReader` で包んで使う。方針書 12.8）。Android のプロジェクトは `android/` の 1 か所だけ。
+Capacitor 8 に固定（npm の latest は 9 系なので更新するときは `@8` を明示）。公式プラグインは入れていない（カメラ・付属機器はそれぞれのメーカー SDK を自作プラグイン `ExternalReader` で包んで使う。方針書 12.8）。Android のプロジェクトは `android/` の 1 か所だけ。
 
 **必要なもの**
 
@@ -71,5 +71,5 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk   # 端末に�
 ```
 
 - Web 側だけ直したときは `npm run android:sync` で `dist/` を Android に取り込む（Android Studio から実行する場合）。
-- **メーカー SDK が届くまで**は、Android アプリでも外部機器・カメラは「使えない」扱いになり、読み取り画面は「読み取り機器が使えません」と出る。仮の読み取りで画面を試すときは `VITE_SCAN_DEVICE=mock npm run android:apk` でビルドする。
+- **メーカー SDK が届くまで**は、Android アプリでもカメラ・付属機器は「使えない」扱いになり、読み取り画面は「読み取り機器が使えません」と出る。仮の読み取りで画面を試すときは `VITE_SCAN_DEVICE=mock npm run android:apk` でビルドする。
 - メーカー SDK（`.aar`）は `android/app/libs/` に置く（`android/app/libs/README.md`）。

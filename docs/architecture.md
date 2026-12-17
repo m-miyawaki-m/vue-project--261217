@@ -138,8 +138,9 @@ src/
    │     ├─ types.ts            # ScanDevice
    │     ├─ deviceConfig.ts     # モードごとに使うデバイスの設定
    │     ├─ getDevice.ts        # 設定と接続状態からデバイスを選ぶ
-   │     ├─ cameraDevice.ts     # 端末カメラ（Capacitor のカメラ系プラグイン）
-   │     ├─ externalDevice.ts   # 外部機器（自作プラグイン ExternalReader 経由）
+   │     ├─ cameraDevice.ts     # 端末カメラ（カメラのメーカー SDK。自作プラグイン経由）
+   │     ├─ externalDevice.ts   # 付属機器（付属機器のメーカー SDK。自作プラグイン経由）
+   │     ├─ sdkReaderDevice.ts  # 上の 2 つの共通の作り方（ExternalReader → ScanDevice）
    │     ├─ externalReader.ts   # 自作プラグインの TS 側定義（registerPlugin）
    │     ├─ externalReaderWeb.ts # 自作プラグインのブラウザ用実装（常に「使えない」）
    │     └─ mockDevice.ts       # 仮実装（ブラウザ・現段階）
@@ -1353,6 +1354,8 @@ export const barcodeEngine: ScanEngine = {
 
 ### 12.5 実機対応の候補（Capacitor 8 化のとき）
 
+> **2026-12-17 決定**: カメラも付属機器も**メーカー SDK（`.aar` 2 つ）**で制御する。下の表の Capacitor 公式・コミュニティのカメラ系プラグインは使わない（参考として残す）。構成は 12.8。
+
 | モード | 候補 | 備考 |
 | --- | --- | --- |
 | モード | 端末カメラ（`cameraDevice`） | 外部機器（`externalDevice`） |
@@ -1445,15 +1448,15 @@ registerLinkHandler('customer', {
 
 ### 12.8 読み取りデバイス層（端末カメラ／外部機器 SDK）
 
-読み取りに使う機器は 2 種類ある。**端末カメラ**（スマホのカメラ。Capacitor の既製プラグイン）と、**外部機器**（業務用ハンディ端末の読み取り部や外付けリーダー。メーカーが Android 用 SDK を `.aar` で提供）。どちらを使ってもエンジン・画面が変わらないよう、間に「デバイス」層を置く。
+読み取りに使う機器は 2 種類ある。**端末カメラ**と、**付属機器**（業務用ハンディ端末の読み取り部や外付けリーダー。コード上の種類名は `external`）。**どちらもメーカーが Android 用 SDK を `.aar` で提供**し、1 アプリだけで使う（ユーザー判断 2026-12-17）。どちらを使ってもエンジン・画面が変わらないよう、間に「デバイス」層を置く。
 
 ```
 ScanPage.ts ──▶ engines/（モード別：barcode / qr / ocr / rfid）
                     │ getDevice(mode)
                     ▼
                devices/（機器別）
-                 ├─ cameraDevice   ──▶ Capacitor 既製プラグイン（ML Kit 等）──▶ 端末カメラ
-                 ├─ externalDevice ──▶ 自作プラグイン ExternalReader ──▶ メーカー SDK（.aar）──▶ 外部機器
+                 ├─ cameraDevice   ──▶ 自作プラグイン ExternalReader（source=camera）──▶ カメラ SDK（.aar）──▶ 端末カメラ
+                 ├─ externalDevice ──▶ 自作プラグイン ExternalReader（source=device）──▶ 付属機器 SDK（.aar）──▶ 付属機器
                  └─ mockDevice     ──▶ 仮実装（ブラウザ・現段階）
 ```
 
@@ -1517,29 +1520,35 @@ vue-project--261217/
 │     └─ src/main/java/jp/example/gyomuapp/
 │        ├─ MainActivity.java        アプリの入口（自作プラグインを登録するだけ）
 │        └─ externalreader/          自作プラグイン ExternalReader 一式
-│           ├─ ExternalReaderPlugin.java      Capacitor との境界（JS からの呼び出し・read イベントの通知）
-│           ├─ ReaderAdapter.java             メーカー SDK を包む共通の口（interface）
-│           ├─ UnavailableReaderAdapter.java  SDK 未配置のときの空実装（今はこれ）
+│           ├─ ExternalReaderPlugin.java      Capacitor との境界。引数 source で camera / device を選ぶ
+│           ├─ ReaderAdapter.java             SDK を包む共通の口（interface）
 │           ├─ ReadResult.java                読み取り 1 件（JS に返す形）
 │           ├─ ReadListener.java              連続読み取り・トリガーキーの通知の口
 │           ├─ ReaderException.java           SDK の失敗をエラーコード付きで包む
-│           └─ （機種決定後）XxxReaderAdapter.java ＋ XxxResultMapper.java
+│           ├─ camera/                        カメラのメーカー SDK
+│           │  ├─ CameraReaderAdapter.java    SDK の呼び方（今は「使えない」を返す雛形）
+│           │  └─ CameraResultMapper.java     SDK の型 → ReadResult
+│           └─ device/                        付属機器のメーカー SDK（RFID・バーコードリーダー等）
+│              ├─ DeviceReaderAdapter.java
+│              └─ DeviceResultMapper.java
 ├─ src/shared/scan/devices/          Web 側（Vue）
 │  ├─ externalReader.ts              プラグインの JS 側の定義（ExternalReaderPlugin.java と 1 対 1）
 │  ├─ externalReaderWeb.ts           ブラウザ用（常に「使えない」）
-│  └─ externalDevice.ts              ScanDevice に合わせる。エンジン・画面が見るのはここだけ
+│  ├─ sdkReaderDevice.ts             プラグイン → ScanDevice の変換（下の 2 つの共通部分）
+│  ├─ cameraDevice.ts                source=camera（端末カメラ）
+│  └─ externalDevice.ts              source=device（付属機器）
 └─ capacitor.config.ts               appId（= Java のパッケージ名 jp.example.gyomuapp。仮）・appName・webDir
 ```
 
 | 層 | 知っていること | 知らないこと |
 | --- | --- | --- |
 | `ExternalReaderPlugin.java` | Capacitor（PluginCall・JSObject・notifyListeners） | メーカー SDK の型 |
-| `XxxReaderAdapter.java`（`ReaderAdapter` の実装） | メーカー SDK の呼び方 | Capacitor・JS |
+| `camera/`・`device/` のアダプターとマッパー | それぞれのメーカー SDK の呼び方・型 | Capacitor・JS |
 | `externalReader.ts` | プラグインの JS の API | 画面・SDK |
-| `externalDevice.ts` | `ScanDevice`・プラグインの JS の API | 画面・SDK |
+| `sdkReaderDevice.ts` | `ScanDevice`・プラグインの JS の API | 画面・SDK |
 
-- **SDK を替える・足すとき**: `libs/` に `.aar` を置き、`ReaderAdapter` を実装した `XxxReaderAdapter`（と SDK の型を `ReadResult` に直す `XxxResultMapper`）を作り、`ExternalReaderPlugin.load()` で使うアダプターを差し替える。JS の API・Web 側は変えない。
-- カメラもメーカー SDK で動かす場合は、同じフォルダにカメラ用のアダプターを足す（公式のカメラプラグインは入れない）。
+- **SDK が届いたら・替えるとき**: `libs/` に `.aar` を置き、`camera/` か `device/` のアダプターの `TODO(SDK)` を SDK の呼び出しに、マッパーを SDK の型からの変換に書き換える。プラグイン本体・JS の API・Web 側は変えない。
+- Capacitor は最小構成（`@capacitor/core`・`android`・`cli` のみ）。公式・コミュニティのプラグインは入れない。プラグインはこの 1 アプリでしか使わないので、独立パッケージにはしない。
 
 **外部機器（メーカー SDK `.aar`）を自作 Capacitor プラグインで包む**
 
@@ -1548,37 +1557,40 @@ vue-project--261217/
 | 置き場所 | 中身 |
 | --- | --- |
 | `android/app/libs/<メーカー>.aar` | メーカー SDK。`android/app/build.gradle` が `libs/` の `.aar`・`.jar` をまとめて読み込む（置くだけでよい） |
-| `android/app/src/main/java/jp/example/gyomuapp/externalreader/` | `ExternalReaderPlugin.java`（`@CapacitorPlugin(name = "ExternalReader")`）が JS からの呼び出しを `ReaderAdapter` に渡し、結果を `call.resolve()`／`notifyListeners("read")` で返す。Capacitor の雛形に合わせて **Java** で書く（Kotlin プラグインを足さずに済む） |
+| `android/app/src/main/java/jp/example/gyomuapp/externalreader/` | `ExternalReaderPlugin.java`（`@CapacitorPlugin(name = "ExternalReader")`）が JS からの呼び出しを引数 `source` で選んだ `ReaderAdapter`（`camera/`・`device/`）に渡し、結果を `call.resolve()`／`notifyListeners("read")` で返す。Capacitor の雛形に合わせて **Java** で書く（Kotlin プラグインを足さずに済む） |
 | `android/app/src/main/java/jp/example/gyomuapp/MainActivity.java` | `onCreate` で **`super.onCreate()` より前に** `registerPlugin(ExternalReaderPlugin.class)` を呼んで登録（Capacitor 8 のカスタムコードの手順） |
 | `src/shared/scan/devices/externalReader.ts` | TS 側の型と `registerPlugin('ExternalReader', { web: ... })`。web 版（`externalReaderWeb.ts`）は常に「使えない」を返す |
-| `src/shared/scan/devices/externalDevice.ts` | `ExternalReader` を呼んで `ScanDevice` に合わせる（SDK の値 → `ScanItem` の変換はここだけ） |
+| `src/shared/scan/devices/sdkReaderDevice.ts` | `ExternalReader` を呼んで `ScanDevice` に合わせる（プラグインの値 → `ScanItem` の変換はここだけ）。`cameraDevice.ts`（source=camera）・`externalDevice.ts`（source=device）はこれで作る |
 
 - Capacitor 8 を前提にする（1 章）。`.aar` を読み込むため、メーカー SDK 側の最小 Android バージョンが Capacitor 8 の minSdk 24 と合うか、SDK が compileSdk/targetSdk 36 で動くかを機種選定のときに確認する。
-- プラグインはアプリ内（`android/app` の `externalreader/` パッケージ）に置く。**複数アプリで使い回すことになったら**、独立したプラグインパッケージ（`npm init @capacitor/plugin`）に切り出す。
-- メーカー SDK の名前・型は `XxxReaderAdapter.java`／`XxxResultMapper.java` の外に出さない（機種を替えてもこの 2 つと `ExternalReaderPlugin.load()` の 1 行だけ直せばよい）。
+- プラグインはアプリ内（`android/app` の `externalreader/` パッケージ）に置く（1 アプリでしか使わないため）。
+- メーカー SDK の名前・型は `camera/`・`device/` のアダプターとマッパーの外に出さない（機種を替えてもそのフォルダの 2 ファイルだけ直せばよい）。
 
 ```ts
-// src/shared/scan/devices/externalReader.ts（TS 側の定義）
+// src/shared/scan/devices/externalReader.ts（TS 側の定義。抜粋）
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
+export type ReaderSource = 'camera' | 'device'   // どちらのメーカー SDK か
+
 export interface ExternalReadResult {
+  source: ReaderSource
   type: 'barcode' | 'qr' | 'ocr' | 'rfid'
   value: string
   symbology?: string          // SDK が返すバーコード種類名
 }
 
 export interface ExternalReaderPlugin {
-  isAvailable(): Promise<{ available: boolean }>
-  open(): Promise<void>                                   // SDK 初期化・機器接続
-  close(): Promise<void>                                  // 切断・解放
-  scan(options: { type: string; timeoutMs?: number }): Promise<{ result: ExternalReadResult | null }>
-  startInventory(options: { power?: 'high' | 'middle' | 'low' }): Promise<void>  // RFID 連続読み取り開始
-  stopInventory(): Promise<void>
+  isAvailable(o: { source: ReaderSource }): Promise<{ available: boolean }>
+  open(o: { source: ReaderSource }): Promise<void>        // SDK 初期化・機器接続
+  close(o: { source: ReaderSource }): Promise<void>       // 切断・解放
+  scan(o: { source: ReaderSource; type: string; timeoutMs?: number }): Promise<{ result: ExternalReadResult | null }>
+  startInventory(o: { source: ReaderSource; power?: 'high' | 'middle' | 'low' }): Promise<void>  // RFID 連続読み取り開始
+  stopInventory(o: { source: ReaderSource }): Promise<void>
   addListener(event: 'read', fn: (r: ExternalReadResult) => void): Promise<PluginListenerHandle>  // 連続読み取り・トリガーキー
 }
 
 export const ExternalReader = registerPlugin<ExternalReaderPlugin>('ExternalReader', {
-  web: () => import('./externalReaderWeb').then((m) => new m.ExternalReaderWeb()),  // ブラウザ用の仮実装
+  web: () => import('./externalReaderWeb').then((m) => new m.ExternalReaderWeb()),  // ブラウザ用（常に「使えない」）
 })
 ```
 
@@ -1586,19 +1598,19 @@ export const ExternalReader = registerPlugin<ExternalReaderPlugin>('ExternalRead
 // android/app/src/main/java/jp/example/gyomuapp/externalreader/ExternalReaderPlugin.java（抜粋）
 @CapacitorPlugin(name = "ExternalReader")
 public class ExternalReaderPlugin extends Plugin {
-    private ReaderAdapter adapter;
+    private final Map<String, ReaderAdapter> adapters = new HashMap<>();
 
     @Override
     public void load() {
-        adapter = new UnavailableReaderAdapter();   // TODO(SDK): new XxxReaderAdapter(getContext()) に替える
-        adapter.setTriggerListener(this::notifyRead);
+        adapters.put("camera", new CameraReaderAdapter());   // camera/ カメラのメーカー SDK
+        adapters.put("device", new DeviceReaderAdapter());   // device/ 付属機器のメーカー SDK
     }
 
     @PluginMethod
     public void scan(PluginCall call) {
-        // adapter.scan(type, timeoutMs) の結果を { result: {...} | null } で返す
+        // 引数 source のアダプターの scan(type, timeoutMs) の結果を { result: {...} | null } で返す
     }
-    // open / close / isAvailable / startInventory / stopInventory も adapter に渡すだけ
+    // open / close / isAvailable / startInventory / stopInventory も source のアダプターに渡すだけ
     // 連続読み取り・トリガーキーの結果は notifyListeners("read", data) で通知
 }
 
@@ -1617,8 +1629,8 @@ public class MainActivity extends BridgeActivity {
 - 画面に入ったら `device.open()`、離れるとき（キャンセル・確定・戻る）は必ず `device.close()`。RFID の読み取り中なら `stop()` してから閉じる。どちらも `ScanPage.ts` の `onMounted`／`onBeforeUnmount` で行う。
 - 外部機器は**本体のトリガーキーでも読める**。読み取り画面が開いている間は `onTrigger()` を購読し、トリガーキーで読んだ値もフッターの「読み取り」と同じく一覧に追加する。画面を離れたら購読を解除する（他の画面ではトリガーキーで何も起きない）。
 - カメラは「読み取り」を押したときだけプラグインの読み取り画面が開く（12.3 のとおり、アプリの画面にはプレビューを置かない）。
-- **現段階の実装**: Capacitor 8 と `ExternalReader` の雛形（Android 側・TS 側）は導入済み。`.aar` は未配置で、Android 側の `isAvailable()` は常に false を返すため、Android アプリでも外部機器は使えない扱い（次の候補へ進む）。`cameraDevice` は「使えない」を返す空の実装のまま。SDK が届くまで Android で読み取りを試すときは `VITE_SCAN_DEVICE=mock` でビルドする（手順は README の「Android ビルド」）。
-- `ExternalReader` の `read` イベントは、RFID の連続読み取り（`start`）は RFID の結果だけ、トリガーキーの購読（`onTrigger`）は RFID 以外の結果だけを受け取る。
+- **現段階の実装**: Capacitor 8 と `ExternalReader` の雛形（Android 側の `camera/`・`device/` アダプター、TS 側）は導入済み。`.aar` は未配置で、どちらのアダプターも `isAvailable()` が false を返すため、Android アプリでもカメラ・付属機器は使えない扱い（読み取り画面は「読み取り機器が使えません」）。SDK が届くまで Android で読み取りを試すときは `VITE_SCAN_DEVICE=mock` でビルドする（手順は README の「Android ビルド」）。
+- `ExternalReader` の `read` イベントは両方の SDK の分が届くので、各デバイスは自分の `source` の結果だけを受け取る。さらに RFID の連続読み取り（`start`）は RFID の結果だけ、トリガーキーの購読（`onTrigger`）は RFID 以外の結果だけを受け取る。
 
 ---
 
