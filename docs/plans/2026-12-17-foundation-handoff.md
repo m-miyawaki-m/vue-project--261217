@@ -34,5 +34,5 @@
 - PC 幅でも 430px に収めるため、`App.vue` の `v-app` を高さ 100dvh＋`transform` にし、`v-main` を `scrollable` にした（独自スタイルは App.vue のみ）
 - 通知の使い分け: 通信の 0（通信不可）・401・403・5xx はダイアログ、それ以外（400・404・409 など）はスナックバー（`ApiError.isSevere`）
 - 方針書 11.3 の `@/composables/useConfirm`・`useNotify` は、Pinia の `shared/notify/notifyStore.ts` を包む形で実装
-- 読み取りデバイスは現段階すべて `mockDevice`（`VITE_SCAN_DEVICE=real` のときだけ設定どおりに選ぶ）。`externalReader.ts`（`registerPlugin`）は `@capacitor/core@8` 導入時に作る
+- 読み取りデバイスは現段階すべて `mockDevice`（`VITE_SCAN_DEVICE=real` のときだけ設定どおりに選ぶ）。`externalReader.ts`（`registerPlugin`）と Android 側の雛形は Capacitor 8 導入時に作成済み（方針書 12.8）
 - 紐づけ画面の「呼び出し元まで戻る」は、読み取り画面を開いた画面へ戻す（`router.go(-2)` 相当）。紐づけスレッドで実装

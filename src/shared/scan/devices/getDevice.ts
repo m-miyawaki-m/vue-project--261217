@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import { Capacitor } from '@capacitor/core'
 import type { ScanMode } from '../types'
 import { cameraDevice } from './cameraDevice'
 import { deviceConfig } from './deviceConfig'
@@ -35,17 +36,22 @@ export class ScanDeviceUnavailableError extends Error {
 }
 
 /**
- * 実機を使うか。現段階は環境変数 `VITE_SCAN_DEVICE=real` のときだけ実機、それ以外は仮実装（mock）。
- * TODO(Capacitor 化): `Capacitor.isNativePlatform() && import.meta.env.VITE_SCAN_DEVICE !== 'mock'` にする。
+ * 実機（端末カメラ・外部機器）を使うか。
+ *
+ * - Android アプリ（Capacitor のネイティブ実行）: 実機を使う。ただし `VITE_SCAN_DEVICE=mock` でビルドしたときは仮実装
+ * - ブラウザ（`npm run dev` など）: 仮実装。`VITE_SCAN_DEVICE=real` のときだけ実機の選び方を試す（どれも使えずエラーになる）
+ *
+ * @returns 実機を使うなら true
  */
 function useRealDevices(): boolean {
+  if (Capacitor.isNativePlatform()) return import.meta.env.VITE_SCAN_DEVICE !== 'mock'
   return import.meta.env.VITE_SCAN_DEVICE === 'real'
 }
 
 /**
  * モードに使うデバイスを選ぶ（deviceConfig を上から見て、対応していて使えるもの）。
  *
- * 実機を使わない設定（既定）なら、常に仮実装（mockDevice）を返す。
+ * 実機を使わないとき（ブラウザの既定、または `VITE_SCAN_DEVICE=mock`）は、常に仮実装（mockDevice）を返す。
  *
  * @param mode - 読み取りモード
  * @returns 使うデバイス

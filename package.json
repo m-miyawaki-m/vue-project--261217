@@ -14,9 +14,13 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
     "docs": "node scripts/gen-component-docs.mjs && node scripts/gen-logic-docs.mjs && typedoc",
-    "docs:check": "node scripts/gen-component-docs.mjs --check && node scripts/gen-logic-docs.mjs --check && node scripts/check-ts-docs.mjs"
+    "docs:check": "node scripts/gen-component-docs.mjs --check && node scripts/gen-logic-docs.mjs --check && node scripts/check-ts-docs.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "~8.7.1",
+    "@capacitor/core": "~8.7.1",
     "@mdi/font": "^7.4.47",
     "pinia": "^3.0.4",
     "vue": "^3.5.47",
@@ -24,6 +28,7 @@
     "vuetify": "~3.13.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "~8.7.1",
     "@tsconfig/node22": "^22.0.0",
     "@types/node": "^22.0.0",
     "@vitejs/plugin-vue": "^6.1.1",
