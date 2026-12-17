@@ -42,5 +42,6 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
 - `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方）
 - `docs/plans/` 実装計画（`/plan` の出力先）
+- `docs/sequences/` 画面ごとのイベントシーケンス図（Mermaid、1 イベント 1 ファイル。画面やイベントを変えたら直す）
 - `docs/reference/` 仕様書（`npm run docs` の生成物。コミットしない）
 - `scripts/` 仕様書の生成・チェック用スクリプト

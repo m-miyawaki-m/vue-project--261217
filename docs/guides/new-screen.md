@@ -1062,6 +1062,9 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 - [ ] `npm run build`（型チェック込み）が通る
 - [ ] `npm run docs:check`（TSDoc の抜け）が通る
 
+**シーケンス図**
+- [ ] 画面のイベント（初期表示・フッターの各操作・保存・離脱など）ごとに `docs/sequences/<画面>/<イベント>.md` を足し、画面の `README.md`（イベント一覧）と `docs/sequences/README.md` の表に載せた（書き方は [docs/sequences/README.md](../sequences/README.md)）
+
 **画面操作**（`npm run dev` → ブラウザをスマホ幅で開く。初回は vite の依存最適化でリロードが入るので 2 回目から信用する）
 - [ ] メニュー（または遷移元）から開ける。ヘッダーの「戻る」で戻れる。URL を直接開いて「戻る」を押しても `parent` へ戻る
 - [ ] 検索 → 一覧 → 詳細 → 一覧 → 検索と戻っても、条件と結果が残っている
