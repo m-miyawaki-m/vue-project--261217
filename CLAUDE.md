@@ -30,7 +30,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 ## Workflow
 1. 既存コードと方針書を読んでから変更する。**新しい画面を作るときは [docs/guides/new-screen.md](docs/guides/new-screen.md)（手引き・雛形・チェックリスト）に従う**（`/new-screen <説明>` でも作れる）
 2. `npm run build`（vue-tsc + vite build）と `npm run docs:check`（TSDoc の抜けチェック）が通ってからコミットする
-3. 1 PR = 1 機能。作業ブランチから PR を作る
+3. 1 PR = 1 機能。作業ブランチから PR を作る。マージ後は作業ブランチを削除する
 4. **マージに人の承認は不要**: ビルドが通り、自分でレビュー（`/review`）して問題がなければ、PR を作った Claude がそのままマージしてよい（.claude/rules/git-workflow.md）
 
 ## Directory Structure
