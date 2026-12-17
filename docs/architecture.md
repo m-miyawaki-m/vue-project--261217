@@ -13,7 +13,7 @@
 | レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer の 3 スロット）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
-| 通信 | OpenAPI 定義から **orval で通信クライアントを自動生成**。画面・ストアは生成コードを直接呼ばず、**業務共通の通信ロジック `callApi()`** を経由して呼び出す（11 章） |
+| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（11 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
 
 ---
@@ -32,13 +32,11 @@
 | @mdi/font | 最新 | アイコン（Vuetify 標準の MDI） |
 | typescript / vue-tsc | 最新 | 型チェックは `vue-tsc --noEmit` |
 | eslint / prettier | create-vue 標準構成 | |
-| orval | ^8 | OpenAPI → 通信クライアント（`fetch` 版）と MSW モックの自動生成 |
-| msw / @faker-js/faker | 最新（開発時のみ） | orval が生成するモックの実行用。実 API ができるまで使う |
 
 「Vuetify の部品以外使わない」の解釈:
 
 - **OK**: Vuetify コンポーネント、Vuetify ユーティリティクラス（`d-flex`, `pa-4`, `text-h6` 等）、Vuetify テーマ、MDI アイコン
-- **OK（UI 以外）**: vue-router、pinia、orval（生成コード）、msw（開発時のモック）、日付等のユーティリティ関数
+- **OK（UI 以外）**: vue-router、pinia、日付等のユーティリティ関数
 - **NG**: 他の UI コンポーネントライブラリ、生の `<button>` `<input>` `<table>` 等で UI を組むこと、画面ごとの独自 CSS（`<style>` は原則書かない）
 
 ---
@@ -69,7 +67,7 @@ src/
 │  └─ customer/                 # 例: 顧客業務
 │     ├─ routes.ts              # この業務の 3 ルート
 │     ├─ types.ts               # 検索条件・一覧行・詳細の型
-│     ├─ api.ts                 # 業務 API（callApi 経由で生成クライアントを呼び、画面用の型に変換）
+│     ├─ api.ts                 # 業務 API（callApi 経由で通信用メソッドを呼び、画面用の型に変換）
 │     ├─ store.ts               # useCustomerStore（Pinia）
 │     ├─ search/
 │     │  ├─ CustomerSearchPage.vue
@@ -92,22 +90,17 @@ src/
 │  └─ CardList.ts
 ├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
 ├─ api/
-│  └─ generated/                # orval の生成物（手で編集しない。11 章）
-│     ├─ customer/customer.ts   # タグ単位の通信関数（getCustomers 等）
-│     ├─ customer/customer.msw.ts  # MSW モック
-│     └─ model/                 # リクエスト／レスポンスの型
+│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。11 章）
+│     ├─ customer.ts            # getCustomers / getCustomer 等
+│     └─ model.ts               # リクエスト／レスポンスの型
 └─ shared/
    ├─ api/                      # 業務共通の通信ロジック（11 章）
-   │  ├─ customFetch.ts         # orval の mutator（fetch 本体・ベース URL・ヘッダー・タイムアウト）
    │  ├─ ApiError.ts            # エラーの共通形
    │  ├─ callApi.ts             # 業務共通ロジック（ローディング・エラー通知・結果の型）
    │  └─ useApiStatus.ts        # 通信中フラグ・エラーメッセージの共有状態（Pinia）
    ├─ rules.ts
    └─ types.ts
 
-openapi/
-└─ openapi.yaml                 # API 定義（orval の入力）
-orval.config.ts                 # orval の設定
 ```
 
 ルール:
@@ -672,13 +665,14 @@ export function useCustomerListPage() {
 
 `CardList.vue` は汎用部品なので `<script setup lang="ts" generic="T">` で型引数を受け、ロジック（項目の振り分け、値の整形）は `CardList.ts` の `useCardList(props)` に置く。
 
-## 11. 通信（orval 生成クライアント＋業務共通ロジック）
+## 11. 通信（業務共通ロジック＋通信用メソッド）
 
 ### 11.1 方針
 
-- API は OpenAPI 定義（`openapi/openapi.yaml`）を正とし、**orval で通信クライアントを自動生成**する。手書きの fetch 呼び出しは書かない。
-- 生成クライアントは**業務共通の通信ロジック `callApi()` からだけ**呼び出す。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
-- 画面 `.ts` とストアは生成コードを import しない。
+- 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
+- 通信用メソッドの呼び出しは、**業務共通の通信ロジック `callApi()`** で包む。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
+- 通信用メソッドは将来 orval で自動生成するクライアントに置き換える前提。**このプロジェクトではまだ orval を導入せず**、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
+- 画面 `.ts` とストアは通信用メソッドを import しない。
 
 ### 11.2 呼び出しの層
 
@@ -688,91 +682,52 @@ export function useCustomerListPage() {
 業務ストア（features/<業務>/store.ts）
   ↓
 業務 API（features/<業務>/api.ts）        … 条件 → リクエスト、レスポンス → 画面用の型 の変換
-  ↓ callApi(() => 生成関数(...))
+  ↓ callApi(() => 通信用メソッド(...))
 業務共通の通信ロジック（shared/api/callApi.ts） … ローディング、エラー通知、結果を { ok, data } / { ok, error } で返す
   ↓
-orval 生成クライアント（api/generated/）     … 自動生成。編集禁止
-  ↓
-customFetch（shared/api/customFetch.ts）    … fetch 本体。ベース URL、共通ヘッダー、タイムアウト、エラー変換
+通信用メソッド（api/client/）               … 今は仮実装（モックデータを返す）。将来 orval 生成物に差し替え
 ```
 
 | 層 | import してよいもの |
 | --- | --- |
 | 画面 `.ts` | 業務ストア、`features/<業務>/types.ts` |
 | 業務ストア | 業務 API、`types.ts` |
-| 業務 API | `callApi`、生成関数、生成モデル型、`types.ts` |
-| `callApi` / `customFetch` | 生成コードには依存しない（全業務共通） |
+| 業務 API | `callApi`、通信用メソッド、通信用の型、`types.ts` |
+| `callApi` | 通信用メソッドには依存しない（全業務共通） |
 
-### 11.3 orval の設定
+### 11.3 通信用メソッド（仮実装）
 
-```ts
-// orval.config.ts
-import { defineConfig } from 'orval'
+orval の生成物と差し替えやすいよう、名前と形を揃えておく。
 
-export default defineConfig({
-  app: {
-    input: { target: './openapi/openapi.yaml' },
-    output: {
-      mode: 'tags-split',               // OpenAPI のタグ（≒業務）ごとにファイルを分ける
-      target: './src/api/generated',
-      schemas: './src/api/generated/model',
-      client: 'fetch',                  // 追加ライブラリなし（axios を使わない）
-      mock: true,                       // MSW モックも生成
-      clean: true,
-      override: {
-        mutator: { path: './src/shared/api/customFetch.ts', name: 'customFetch' },
-      },
-    },
-  },
-})
-```
-
-- 生成コマンド: `npm run gen:api`（= `orval`）。`openapi.yaml` を更新したら必ず実行する。
-- 生成物はコミットする（レビューで API の変更が見えるように）。ESLint・Prettier の対象からは外す。
-- 生成関数・型の名前は OpenAPI の `operationId` と schema 名から決まるので、**`operationId` は `getCustomers` / `getCustomer` / `updateCustomer` のように動詞＋名詞で付ける**。
-
-### 11.4 customFetch（orval の mutator）
-
-生成クライアントの通信は必ずここを通る。全業務共通の「通信の下回り」を担う。
-
-- ベース URL: `import.meta.env.VITE_API_BASE_URL`
-- 共通ヘッダー: `Content-Type`、（認証方式が決まったら）認証トークン
-- タイムアウト: `AbortController` で 30 秒
-- HTTP エラー・通信エラー・タイムアウトを `ApiError`（`status`, `code`, `message`）に変換して throw
+- ファイルは API のまとまり（≒業務）ごとに `api/client/<業務>.ts`。
+- 関数名は「動詞＋名詞」（`getCustomers` / `getCustomer` / `updateCustomer`）。将来の OpenAPI の `operationId` と合わせる。
+- 戻り値は `Promise<{ data: T; status: number }>`。エラー時は `ApiError` を throw する。
+- 中身はモックデータを返すだけ（少し待ってから返すと、ローディング表示も確認できる）。
 
 ```ts
-// src/shared/api/customFetch.ts（イメージ。関数の形は採用する orval のバージョンに合わせる）
-import { ApiError } from './ApiError'
+// src/api/client/customer.ts（仮実装）
+import type { CustomerListResponse, GetCustomersParams } from './model'
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
-const TIMEOUT_MS = 30_000
+const MOCK: CustomerListResponse = {
+  items: [
+    { id: '1', name: '山田 太郎', kana: 'ヤマダ タロウ', area: '関東', phone: '03-0000-0000', lastVisitDate: '2026-12-01' },
+    { id: '2', name: '佐藤 花子', kana: 'サトウ ハナコ', area: '近畿', phone: '06-0000-0000' },
+  ],
+}
 
-export async function customFetch<T>(url: string, init: RequestInit): Promise<T> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const res = await fetch(BASE_URL + url, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...init.headers },
-      signal: init.signal ?? controller.signal,
-    })
-    const body = res.status === 204 ? undefined : await res.json().catch(() => undefined)
-    if (!res.ok) throw ApiError.fromResponse(res.status, body)
-    return { data: body, status: res.status, headers: res.headers } as T
-  } catch (e) {
-    throw ApiError.from(e)              // ネットワーク断・タイムアウトも ApiError に揃える
-  } finally {
-    clearTimeout(timer)
-  }
+export async function getCustomers(params: GetCustomersParams) {
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const items = MOCK.items.filter((c) => !params.name || c.name.includes(params.name))
+  return { data: { items }, status: 200 }
 }
 ```
 
-### 11.5 callApi（業務共通の通信ロジック）
+### 11.4 callApi（業務共通の通信ロジック）
 
-業務 API から生成関数を呼ぶときの共通入口。
+業務 API から通信用メソッドを呼ぶときの共通入口。
 
 - 通信中は共通の通信中フラグ（`useApiStatus`）を立てる → `PageLayout` のプログレスバーに反映
-- `ApiError` を受けたらメッセージを決めて `BaseSnackbar` で通知（401 → 再ログイン案内、5xx → 「時間をおいて再度お試しください」など、ステータス別の文言はここで一元管理）
+- `ApiError` を受けたらメッセージを決めて `BaseSnackbar` で通知（ステータス別の文言はここで一元管理）
 - 結果は例外ではなく `{ ok: true, data }` / `{ ok: false, error }` で返す → 呼び出し側は `if (!result.ok) return` だけで済む
 - 通知を出したくない呼び出しは `callApi(fn, { notify: false })`
 
@@ -806,12 +761,13 @@ export async function callApi<T>(
 }
 ```
 
-### 11.6 業務 API（features/<業務>/api.ts）
+### 11.5 業務 API（features/<業務>/api.ts）
 
 ```ts
 // src/features/customer/api.ts
 import { callApi, type ApiResult } from '@/shared/api/callApi'
-import { getCustomers } from '@/api/generated/customer/customer'
+import { getCustomers } from '@/api/client/customer'
+import type { CustomerDto } from '@/api/client/model'
 import type { CustomerCondition, CustomerRow } from './types'
 
 export async function searchCustomers(cond: CustomerCondition): Promise<ApiResult<CustomerRow[]>> {
@@ -827,27 +783,26 @@ export async function searchCustomers(cond: CustomerCondition): Promise<ApiResul
   return { ok: true, data: result.data.items.map(toRow) }
 }
 
-// レスポンス（生成モデル）→ 画面用の型。項目名の違いや表示用の整形はここで吸収する
-function toRow(dto: { id: string; name: string; kana: string; area: string; phone?: string; lastVisitDate?: string }): CustomerRow {
+// レスポンスの型 → 画面用の型。項目名の違いや表示用の整形はここで吸収する
+function toRow(dto: CustomerDto): CustomerRow {
   return { id: dto.id, name: dto.name, kana: dto.kana, area: dto.area, phone: dto.phone ?? '', lastVisit: dto.lastVisitDate ?? null }
 }
 ```
 
-- 画面用の型（`features/<業務>/types.ts`）とレスポンスの型（生成モデル）は分ける。API の項目名が変わっても画面側を直さずに済むようにするため。項目がまったく同じなら生成モデルを `types.ts` から re-export してもよい。
+- 画面用の型（`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信側が orval 生成物に変わっても、画面側を直さずに済むようにするため。
 
-### 11.7 モック（実 API ができるまで）
+### 11.6 将来 orval を導入するとき
 
-- orval が生成する MSW ハンドラー（`*.msw.ts`）を使う。`.env.development` で `VITE_USE_MOCK=true` のときだけ `main.ts` で MSW を起動する。
-- 固定のデータを返したい場合は、生成ハンドラーを上書きするハンドラーを `src/mocks/` に置く（生成物は編集しない）。
-- 本番ビルドには MSW を含めない。
+- `api/client/` を orval の生成物に置き換える（関数名・戻り値の形を揃えてあるので、業務 API の import 先を変える程度で済む想定）。
+- 実際の `fetch`（ベース URL、共通ヘッダー、タイムアウト）は orval の mutator として共通化する。
+- `callApi` と業務 API の書き方は変えない。
 
 ---
 
 ## 12. 開発ルール（その他）
 
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
-- 実 API ができるまでは orval 生成の MSW モックで画面を作る（11.7）。
-- `openapi/openapi.yaml` を変えたら `npm run gen:api` を実行し、生成物も同じ PR に含める。
+- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（11.3）。
 - 画面 `.ts` の単体テストは Vitest（必要になった時点で導入）。
 
 ---
@@ -862,9 +817,9 @@ function toRow(dto: { id: string; name: string; kana: string; area: string; phon
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
-- 通信は業務共通ロジック（`callApi`）を経由し、そこから orval で自動生成した通信クライアントを呼び出す。
+- 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
 
 未決:
 
-1. 実 API の認証方式（`customFetch` の共通ヘッダーに反映する）。
-2. OpenAPI 定義（`openapi.yaml`）を誰がどこで管理するか（このリポジトリに置くか、API 側のリポジトリから取得するか）。
+1. 実 API の認証方式。
+2. orval を導入する時期と、OpenAPI 定義の置き場所。
