@@ -80,9 +80,12 @@ src/
 │     │  ├─ CustomerListPage.vue
 │     │  ├─ CustomerListPage.ts
 │     │  └─ listFields.ts       # 一覧カードに出す項目の定義
-│     └─ detail/
-│        ├─ CustomerDetailPage.vue
-│        └─ CustomerDetailPage.ts
+│     ├─ detail/
+│     │  ├─ CustomerDetailPage.vue
+│     │  └─ CustomerDetailPage.ts
+│     └─ edit/                  # 詳細（入力あり）。11 章
+│        ├─ CustomerEditPage.vue
+│        └─ CustomerEditPage.ts
 ├─ components/                  # 複数画面で使う部品（Vuetify の組み合わせのみ）
 │  ├─ base/                     # Vuetify 部品のラッパー（8 章）
 │  │  ├─ BaseButton.vue
@@ -130,7 +133,8 @@ src/
 | `/home` | `home` | HomePage（メニュー） |
 | `/<業務>/search` | `<業務>-search` | 検索 |
 | `/<業務>/list` | `<業務>-list` | 一覧 |
-| `/<業務>/:id` | `<業務>-detail` | 詳細 |
+| `/<業務>/:id` | `<業務>-detail` | 詳細（表示のみ） |
+| `/<業務>/:id/edit` | `<業務>-edit` | 詳細（入力あり＝編集） |
 
 - 画面コンポーネントは `() => import(...)` の遅延読み込み。
 - 遷移は必ず `name` 指定（`router.push({ name: 'customer-list' })`）。パス文字列の直書きはしない。
@@ -161,6 +165,13 @@ export const customerRoutes: RouteRecordRaw[] = [
     component: () => import('./detail/CustomerDetailPage.vue'),
     props: true,
     meta: { title: '顧客詳細', parent: 'customer-list' },
+  },
+  {
+    path: '/customer/:id/edit',
+    name: 'customer-edit',
+    component: () => import('./edit/CustomerEditPage.vue'),
+    props: true,
+    meta: { title: '顧客詳細の編集', parent: 'customer-detail' },
   },
 ]
 ```
@@ -362,14 +373,16 @@ const footerItems = computed<FooterItem[]>(() => [
 const footerItems = computed<FooterItem[]>(() => [
   { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
   { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
+  { kind: 'nav', icon: 'mdi-pencil', label: '編集', to: { name: 'customer-edit', params: { id: props.id } } },
+  { kind: 'action', icon: 'mdi-phone', label: '電話', onClick: onCall },
   {
     kind: 'sheet',
     icon: 'mdi-dots-horizontal',
     label: 'その他',
     title: '操作を選択',
     entries: [
-      { icon: 'mdi-pencil', label: '編集', onClick: onEdit },
-      { icon: 'mdi-phone', label: '電話をかける', onClick: onCall },
+      { icon: 'mdi-map-marker', label: '地図で見る', onClick: onShowMap },
+      { icon: 'mdi-history', label: '来店履歴を見る', onClick: onShowHistory },
     ],
   },
 ])
@@ -657,8 +670,8 @@ const model = defineModel<T | null>()
 | 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
-| 詳細（表示のみ） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、その他（sheet） |
-| 詳細（入力あり） | 表示部（`v-card`）＋入力部（`v-form` + `Base〜`）。11 章 | `PageFooter`: ホーム・一覧（nav）、元に戻す・保存（action、保存を強調）、その他（sheet） |
+| 詳細（表示のみ） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧・編集（nav）、その他（sheet） |
+| 詳細（入力あり＝編集） | 表示部（`v-card`）＋入力部（`v-form` + `Base〜`）。11 章 | `PageFooter`: キャンセル・元に戻す・保存（action、保存を強調） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
@@ -848,50 +861,60 @@ export function useCustomerListPage() {
 
 ## 11. 詳細画面（表示のみ／入力あり）
 
-詳細画面は 2 パターン。どちらも `PageLayout` ＋ `PageFooter` の構成は同じで、main の中身だけが違う。
+詳細画面は 2 パターン。どちらも `PageLayout` ＋ `PageFooter` の構成は同じで、main とフッターの中身が違う。
 
-| パターン | main の構成 | 使う型 |
-| --- | --- | --- |
-| 表示のみ | 表示部（`v-card` + `v-list`、項目名: 値） | `XxxDetailView` |
-| 入力あり | 表示部（変更しない項目）＋ 入力部（`v-form` + `Base〜` 部品） | `XxxDetailView`（表示部）＋ `XxxDetailInput`（入力部） |
+| パターン | ルート | main の構成 | 使う型 |
+| --- | --- | --- | --- |
+| 表示のみ | `customer-detail` | 表示部（`v-card` + `v-list`、項目名: 値） | `XxxDetailView` |
+| 入力あり（編集） | `customer-edit` | 表示部（変更しない項目）＋ 入力部（`v-form` + `Base〜` 部品） | `XxxDetailView`（表示部）＋ `XxxDetailInput`（入力部） |
+
+- 表示のみの詳細のフッターにある「編集」（`nav`）を押すと、入力ありの画面へ**画面遷移**する（ダイアログではない）。
+- 入力ありの画面は `features/<業務>/edit/` に置く（`CustomerEditPage.vue` / `.ts`）。
 
 ### 11.1 入力ありの画面構成
 
 ```
-┌ header: ← 顧客詳細 ─────────────┐
+┌ header: ← 顧客詳細の編集 ─────────┐
 │ [表示部] 氏名・カナ・顧客ID など    │ ← View（読み取り専用）
 │ [入力部] 状態（BaseSelect）         │
 │          次回訪問日（BaseTextField）│ ← Input（v-model）
 │          対応メモ（BaseTextarea）   │
 │          通知する（BaseSwitch）     │
-├ footer: ホーム 一覧 元に戻す 保存 その他 ┤
+├ footer: キャンセル  元に戻す  保存   ┤
 └──────────────────────────────┘
 ```
 
-- 1 画面に表示部と入力部を両方置く（「編集画面」を別に作らない）。入力項目が多い場合は入力部を `v-card` 単位で区切る。
+- 入力中は他の画面へ移るフッター項目（ホーム・一覧など）を置かず、**キャンセル／元に戻す／保存** の 3 つにする。入力項目が多い場合は入力部を `v-card` 単位で区切る。
 - 入力部の型は画面用入力インターフェース `XxxDetailInput`。初期値は表示データから作る（`createCustomerDetailInput(view)`）。
-- 「保存」はフッターの `action`（`emphasis: true`）。「元に戻す」は入力部を読み込み時の値に戻す。
 
-### 11.2 保存と離脱のルール
+| フッター項目 | 動き |
+| --- | --- |
+| キャンセル | 編集をやめて表示のみの詳細へ戻る。変更があれば確認ダイアログを出す |
+| 元に戻す | 入力部を読み込み時の値に戻す（画面はそのまま）。変更がないときは無効 |
+| 保存（強調） | 入力チェック → 保存 → 表示のみの詳細へ戻る。変更がないときは無効 |
 
-- **保存**: `v-form` の `validate()` → 業務 API（`updateCustomer`、`callApi` 経由）→ 成功したら `BaseSnackbar` で「保存しました」を出し、返ってきた値で View と Input を作り直す。失敗時は `callApi` がエラーを通知し、入力値はそのまま残す。
+### 11.2 保存・キャンセルと離脱のルール
+
+- **保存**: `v-form` の `validate()` → 業務 API（`updateCustomer`、`callApi` 経由）→ 成功したら `BaseSnackbar` で「保存しました」を出し、ストアの詳細（View）を更新して**表示のみの詳細へ戻る**（`router.back()`、履歴がなければ `replace` で `customer-detail`）。失敗時は `callApi` がエラーを通知し、入力値はそのまま残して編集画面にとどまる。
+- **キャンセル**: 表示のみの詳細へ戻る（保存と同じ戻り方）。変更があれば下の離脱確認が出る。
 - **変更の検知**: 読み込み時の Input と現在の Input を比べて `isDirty`（変更あり）を `computed` で持つ。変更がないときは「保存」「元に戻す」を `disabled` にする。
-- **離脱の確認**: 変更があるまま戻る・フッターで移動しようとしたら `BaseConfirmDialog` で「変更を破棄して移動しますか？」と確認する（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。
+- **離脱の確認**: 変更があるままキャンセル・ヘッダーの戻る・端末の戻るで離れようとしたら、`BaseConfirmDialog` で「変更を破棄しますか？」と確認する（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。保存成功後の戻りでは確認しない。
 - 保存中はフッターの「保存」を `loading` にし、二重送信を防ぐ。
 
 ### 11.3 画面 .ts の雛形（入力あり）
 
 ```ts
-// src/features/customer/detail/CustomerDetailPage.ts（入力ありの例・抜粋）
+// src/features/customer/edit/CustomerEditPage.ts（抜粋）
 import { computed, ref, onMounted } from 'vue'
 import type { VForm } from 'vuetify/components'
 import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
+import { useRouter } from 'vue-router'
 import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import { useCustomerStore } from '../store'
 import { createCustomerDetailInput, type CustomerDetailInput } from '../types'
 
-export function useCustomerDetailPage(props: { id: string }) {
+export function useCustomerEditPage(props: { id: string }) {
+  const router = useRouter()
   const store = useCustomerStore()
 
   const form = ref<VForm>()
@@ -908,24 +931,30 @@ export function useCustomerDetailPage(props: { id: string }) {
     input.value = createCustomerDetailInput(store.detail)
   }
 
+  // 表示のみの詳細へ戻る（履歴がなければ詳細へ replace）
+  function backToDetail() {
+    if (window.history.state?.back) router.back()
+    else router.replace({ name: 'customer-detail', params: { id: props.id } })
+  }
+
   async function onSave() {
     const { valid } = (await form.value?.validate()) ?? { valid: false }
     if (!valid || !input.value) return
     saving.value = true
-    const ok = await store.save(props.id, input.value)   // 成功時は store.detail が更新される
+    const ok = await store.save(props.id, input.value)   // 成功時は store.detail が更新され、通知も出る
     saving.value = false
-    if (ok) resetInput()
+    if (!ok) return                                       // 失敗時は入力を残して編集画面にとどまる
+    leaveGuard.allowNext()                                // 保存後の戻りでは確認を出さない
+    backToDetail()
   }
 
-  useLeaveGuard(isDirty)                              // 変更ありで離れるときに確認
+  const leaveGuard = useLeaveGuard(isDirty)            // 変更ありで離れるときに確認
 
   const footerItems = computed<FooterItem[]>(() => [
-    homeItem,
-    { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
+    { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: backToDetail },
     { kind: 'action', icon: 'mdi-undo', label: '元に戻す', disabled: !isDirty.value, onClick: resetInput },
     { kind: 'action', icon: 'mdi-content-save', label: '保存', emphasis: true,
       disabled: !isDirty.value, loading: saving.value, onClick: onSave },
-    { kind: 'sheet', icon: 'mdi-dots-horizontal', label: 'その他', entries: [/* 電話・地図など */] },
   ])
 
   onMounted(async () => {
@@ -1118,7 +1147,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
-- 詳細画面は「表示のみ」と「入力あり（表示部＋入力部、フッターで保存）」の 2 パターン。
+- 詳細画面は「表示のみ」と「入力あり（表示部＋入力部）」の 2 パターン。表示のみのフッター「編集」で入力ありへ画面遷移し、入力ありのフッターはキャンセル・元に戻す・保存。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 - フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
