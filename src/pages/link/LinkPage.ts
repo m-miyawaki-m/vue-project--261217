@@ -55,12 +55,19 @@ export function useLinkPage() {
   const handler = request ? getLinkHandler(request.kind) : undefined
 
   // 2. 状態
+  /** 入力中の ID（読み取り画面から引き継いだ ID があれば初期値にする） */
   const idValue = ref(request?.idValue ?? '')
+  /** 確認できた ID の表示名（例「山田 太郎」）。未確認・確認失敗なら空文字 */
   const verifiedName = ref('')
+  /** ID の確認エラー（入力欄の下に出す）。なければ空文字 */
   const idError = ref('')
+  /** ID を確認中か */
   const verifying = ref(false)
+  /** ID をバーコードで読み取り中か */
   const readingId = ref(false)
+  /** 登録中か */
   const saving = ref(false)
+  /** 紐づける読み取り結果（読み取り画面から引き継いだもの。削除できる） */
   const items = ref<ScanItem[]>([...store.linkItems])
   /** 登録・キャンセルで呼び出し元へ戻るときは、読み取り画面へ引き継がない */
   let finished = false
@@ -68,7 +75,9 @@ export function useLinkPage() {
   // 3. 算出
   const idLabel = handler?.idLabel ?? 'ID'
   const title = handler ? `${idLabel}に紐づけ` : '紐づけ'
+  /** 登録できるか（ID の確認済み・紐づける値が 1 件以上・登録中でない） */
   const canSave = computed(() => !!verifiedName.value && items.value.length > 0 && !saving.value)
+  /** フッター項目（キャンセル／読み取りに戻る／登録）。業務の処理が見つからないときは「閉じる」だけ */
   const footerItems = computed<FooterItem[]>(() =>
     handler
       ? [
@@ -147,12 +156,16 @@ export function useLinkPage() {
   }
 
   // 5. ライフサイクル
-  // ID を書き換えたら確認をやり直す
+  /** ID を書き換えたら、確認結果とエラーを消して確認をやり直させる */
   watch(idValue, () => {
     verifiedName.value = ''
     idError.value = ''
   })
 
+  /**
+   * 画面を離れる直前: 「読み取りに戻る」なら、入力した ID と一覧（削除も反映）を読み取り画面へ引き継ぐ。
+   * 登録・キャンセルで呼び出し元へ戻るときは、引き継ぎを消す。
+   */
   onBeforeRouteLeave(() => {
     // 読み取り画面へ戻るときは、削除した結果も含めて一覧を引き継ぐ
     if (!finished && request) store.setLink({ ...request, idValue: idValue.value.trim() || undefined }, items.value)
@@ -160,6 +173,7 @@ export function useLinkPage() {
     return true
   })
 
+  /** 画面を開いた時点で ID が分かっていれば（引き継ぎ・呼び出し元の指定）、すぐ確認する */
   if (idValue.value) void onVerify()
 
   // 6. return

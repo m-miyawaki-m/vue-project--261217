@@ -573,7 +573,9 @@ export function useOrderSearchPage() {
   const { searchInput: condition } = storeToRefs(store)
 
   // 2. 状態
+  /** フォームの参照（入力チェックに使う） */
   const form = ref<VForm>()
+  /** 検索中か（二重押しを防ぎ、検索ボタンを処理中表示にする） */
   const loading = ref(false)
 
   // 3. 算出
@@ -610,10 +612,12 @@ export function useOrderSearchPage() {
   }
 
   // 5. ライフサイクル・受け取り
+  /** 読み取り画面から戻ったとき: 読み取った受注番号（先頭の 1 件）を受注番号欄に入れる */
   useScanResult(SCAN_TARGET, (result) => {
     condition.value.orderNo = result.items[0]?.value ?? ''
   })
 
+  /** フッター項目（ホーム／クリア／検索）。検索中は検索ボタンを処理中表示にする */
   const footerItems = computed<FooterItem[]>(() => [
     homeItem,
     { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
@@ -829,6 +833,7 @@ export function useOrderDetailPage(props: { orderNo: string }) {
   // 3. 算出
   /** ストアの詳細が別の受注のもの（前に開いた受注）なら出さない */
   const view = computed(() => (store.detail?.orderNo === props.orderNo ? store.detail : null))
+  /** 表示する行（読み込み前は空） */
   const rows = computed(() => (view.value ? toRows(view.value) : []))
 
   // 4. 関数
@@ -843,8 +848,9 @@ export function useOrderDetailPage(props: { orderNo: string }) {
   }
 
   // 5. ライフサイクル
+  /** 画面表示時: 受注詳細を読み込む */
   onMounted(() => load(props.orderNo))
-  // 同じ画面のまま別の受注に切り替わったとき（ルートの再利用）も読み直す
+  /** 受注番号が変わったとき: 同じ画面のまま別の受注に切り替わった（ルートの再利用）ので読み直す */
   watch(
     () => props.orderNo,
     (orderNo) => load(orderNo),
@@ -1038,7 +1044,7 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 - `.ts` の先頭（import より前）に何のファイルかを書き、`@packageDocumentation` で締める
 - export するもの（関数・interface・type・定数）すべてに `/** */`。interface はプロパティ 1 つずつ
 - `useXxxPage()` は `@returns` に戻り値のメンバーを 1 行ずつ全部書く。ストアも同じ
-- `useXxxPage()` の中の関数にも 1 行の `/** */`
+- `useXxxPage()`・ストアの中の関数、状態（`ref`）、算出値（`computed`）、`watch`・`onMounted`・`useScanResult` などの呼び出しにも、直前に 1 行の `/** */`（`watch` などは「いつ: 何をするか」の形）。仕様書の「画面ロジック詳細」に載る
 - `.vue` は `<script setup>` の先頭に画面の説明、`defineProps` の各項目にも説明。`.vue` では `{@link}` を使わない
 - 書けたかどうかは `npm run docs:check` が教えてくれる（抜けがあると一覧が出て失敗する）
 

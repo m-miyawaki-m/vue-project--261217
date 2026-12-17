@@ -30,6 +30,7 @@ import { useConfirm } from './useConfirm'
  */
 export function useLeaveGuard(isDirty: Ref<boolean>, message = '変更を破棄しますか？') {
   const confirm = useConfirm()
+  /** 画面を離れる直前: 変更がなければそのまま離れ、あれば確認して OK のときだけ離れる */
   onBeforeRouteLeave(async () => {
     if (!isDirty.value) return true
     return confirm(message, { kind: 'danger', okText: '破棄' })

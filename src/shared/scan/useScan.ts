@@ -105,6 +105,7 @@ export function openScan(request: ScanRequest): void {
  */
 export function useScanResult(target: string, onResult: (result: ScanResult) => void): void {
   const store = useScanStore()
+  /** ストアの結果が変わったとき（と setup 直後）: 自分宛ての結果なら、ストアから消してから onResult に渡す */
   watch(
     () => store.result,
     (result) => {

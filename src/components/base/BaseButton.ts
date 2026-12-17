@@ -34,7 +34,9 @@ export interface BaseButtonProps {
  * @returns `color`（v-btn の color）と `variant`（v-btn の variant）の算出値
  */
 export function useBaseButton(props: BaseButtonProps) {
+  /** v-btn の color（danger なら error、それ以外は primary） */
   const color = computed(() => (props.kind === 'danger' ? 'error' : 'primary'))
+  /** v-btn の variant（secondary なら outlined、それ以外は flat） */
   const variant = computed(() => (props.kind === 'secondary' ? 'outlined' : 'flat'))
   return { color, variant }
 }

@@ -9,7 +9,8 @@
   - interface のプロパティは 1 つずつ説明（形式・単位・未入力時の値）。既定値は `@defaultValue`
   - ファイル先頭（import より前）に何のファイルかを書き、`@packageDocumentation` で締める
 - **REQUIRED**: Vue コンポーネントは `<script setup>` の先頭（import より前）に `/** */` で部品の説明を書く。props（`defineProps` の各項目、または `.ts` の Props interface）、emits（`defineEmits` の各項目）、v-model（`defineModel` の直前）、slots（`<slot>` の直前の `<!-- @slot 説明 -->`）にも説明を書く
-- export しない関数・定数や、`useXxx()` の中の関数にも 1 行の `/** */` を付ける
+- export しない関数・定数にも 1 行の `/** */` を付ける
+- **REQUIRED**: `useXxx()`・ストアの setup 関数の中の、状態（`ref`）・算出値（`computed`）・関数・`watch` / `onMounted` / `onBeforeRouteLeave` / `useScanResult` などの呼び出しにも、直前に `/** */` を書く（`watch` などは「いつ: 何をするか」の形。`//` は不可）。`scripts/gen-logic-docs.mjs` が拾って仕様書の「画面ロジック詳細」に載せる
 - 別モジュールの宣言へのリンクが解決できないときは `{@link shared/api/ApiError!ApiError | ApiError}` の形にする。`.vue` のコメントでは `{@link}` を使わない
 - コードを変えたらコメントも直す（コメントと動きが食い違うのはバグと同じ扱い）
 - コミット前に `npm run docs:check` を通す。仕様書は `npm run docs` で生成し、`docs/reference/` はコミットしない

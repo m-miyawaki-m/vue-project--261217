@@ -64,7 +64,8 @@
     "Parameter"
   ],
   "projectDocuments": [
-    "docs/reference/components.md"
+    "docs/reference/components.md",
+    "docs/reference/logic.md"
   ],
   "gitRevision": "main"
 }

@@ -1764,11 +1764,12 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - このプロジェクトでは **すべての関数・型・ストア・composable・コンポーネントに TSDoc を書き**、コメントから仕様書を生成する。
   - `.ts` … **TypeDoc**（`typedoc` + `typedoc-plugin-markdown`）で HTML と Markdown を生成する。
   - `.vue` … **vue-docgen-api** で props／emits／slots／v-model を読み取り、`scripts/gen-component-docs.mjs` で 1 ファイルの Markdown にする（TypeDoc の HTML にも「Vueコンポーネント仕様」として載る）。
+  - `useXxx()`・ストアの**中の処理** … TypeDoc は export した宣言しか載せないので、`scripts/gen-logic-docs.mjs` が構文木から状態（`ref`）・算出値（`computed`）・中の関数・`watch`／`onMounted` などの呼び出しを拾い、直前の TSDoc と合わせて 1 ファイルの Markdown にする（TypeDoc の HTML にも「画面ロジック詳細」として載る）。
 - 生成物はコミットしない（`docs/reference/` は .gitignore 済み）。必要なときに `npm run docs` で作り直す。
 
 | コマンド | 内容 | 出力先 |
 | --- | --- | --- |
-| `npm run docs` | 仕様書を生成する | `docs/reference/html/index.html`（ブラウザで開く）、`docs/reference/markdown/`、`docs/reference/components.md` |
+| `npm run docs` | 仕様書を生成する | `docs/reference/html/index.html`（ブラウザで開く）、`docs/reference/markdown/`、`docs/reference/components.md`（Vue 部品）、`docs/reference/logic.md`（画面ロジック詳細） |
 | `npm run docs:check` | TSDoc の抜けを調べる（抜けがあれば失敗） | なし（一覧を表示） |
 
 ### 16.2 何に書くか（必須）
@@ -1788,7 +1789,10 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 | slots | `<slot>` の直前の `<!-- @slot 説明 -->` | 何を差し込む場所か |
 
 - 内部の（export しない）関数・定数にも 1 行の `/** */` を付ける（仕様書には出ないが、エディターのホバーで読める）。
-- 画面 `.ts` の `useXxx()` の中の関数（`onSave` など）にも 1 行の `/** */` を付ける。
+- `useXxx()`・ストアの setup 関数の**中**にも書く（「画面ロジック詳細」に載る。抜けは `docs:check` で止まる）。
+  - 状態（`ref` など）・算出値（`computed`）… 直前に 1 行。何の値か、何に使うか（例「保存中か（二重押しを防ぎ、保存ボタンを処理中表示にする）」）
+  - 中の関数（`onSave` `load` など）… 直前に要約。引数があれば `@param`
+  - `watch`・`onMounted`・`onBeforeRouteLeave`・`useScanResult`・`useLeaveGuard` などの呼び出しや、setup 時に実行する `if` 文 … 直前に「**いつ: 何をするか**」の形で 1 行（例「顧客ID が変わったとき: 別の顧客に切り替わったので読み直す」）。`//` ではなく `/** */` で書く
 
 ### 16.3 書き方
 
@@ -1842,5 +1846,6 @@ defineProps<{
 - `npm run docs:check` が次を調べる。抜けがあると一覧を出して失敗する。
   - `.ts`: TypeDoc の「ドキュメントがありません」警告（関数・引数・interface のプロパティ・定数・クラスのメンバーなど）。型推論で生まれた無名の型（`__type`。composable の戻り値オブジェクトなど）は対象外（`@returns` に書く）。
   - `.vue`: コンポーネントの説明、props・emits・slots・v-model の説明。
+  - `useXxx()`・ストアの中: 状態・算出値・中の関数・ライフサイクルの呼び出しの説明。
 - PR の前に `npm run build` と `npm run docs:check` を通す。
 

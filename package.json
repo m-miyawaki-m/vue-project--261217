@@ -13,8 +13,8 @@
     "build": "vue-tsc --build && vite build",
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
-    "docs": "node scripts/gen-component-docs.mjs && typedoc",
-    "docs:check": "node scripts/gen-component-docs.mjs --check && node scripts/check-ts-docs.mjs"
+    "docs": "node scripts/gen-component-docs.mjs && node scripts/gen-logic-docs.mjs && typedoc",
+    "docs:check": "node scripts/gen-component-docs.mjs --check && node scripts/gen-logic-docs.mjs --check && node scripts/check-ts-docs.mjs"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",

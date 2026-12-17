@@ -69,10 +69,19 @@ export interface CardListProps<T> {
  * - `keyOf(item)` … 1 件の key（`itemKey` の値を文字列にしたもの）
  */
 export function useCardList<T>(props: CardListProps<T>) {
+  /** `role: 'title'` の項目（カードの見出し。なければ undefined） */
   const titleField = computed(() => props.fields.find((f) => f.role === 'title'))
+  /** `role: 'subtitle'` の項目（カードの小見出し。なければ undefined） */
   const subtitleField = computed(() => props.fields.find((f) => f.role === 'subtitle'))
+  /** `role` なしの項目（本文に「項目名　値」で並べる） */
   const bodyFields = computed(() => props.fields.filter((f) => !f.role))
 
+  /**
+   * 1 件の 1 項目を表示用文字列にする。format があればそれを使い、空（null / undefined / ''）なら `-`。
+   *
+   * @param item - 一覧の 1 件
+   * @param field - 表示する項目（undefined なら空文字）
+   */
   function display(item: T, field: CardField<T> | undefined): string {
     if (!field) return ''
     const value = item[field.key]
@@ -80,6 +89,7 @@ export function useCardList<T>(props: CardListProps<T>) {
     return value === null || value === undefined || value === '' ? '-' : String(value)
   }
 
+  /** 1 件の key（itemKey の値を文字列にしたもの。v-for の key に使う） */
   const keyOf = (item: T) => String(item[props.itemKey])
 
   return { titleField, subtitleField, bodyFields, display, keyOf }
