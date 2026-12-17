@@ -1,0 +1,39 @@
+# Project: vue-project--261217
+
+## Overview
+Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最終的に Capacitor 8 でネイティブ化）。
+**設計方針は [docs/architecture.md](docs/architecture.md) が正。実装前に必ず読み、それに従う。**
+
+## Tech Stack
+- Vite 7 / Vue 3.5（`<script setup lang="ts">`）/ TypeScript 5.9 / vue-tsc
+- Vuetify **3.13 系に固定**（npm の latest は 4 系なので `vuetify@3` を明示）。アイコンは mdi
+- vue-router 4（hash 履歴）/ Pinia 3
+- ESLint・Prettier・Vitest は**まだ入れていない**（実装がそろった後に導入する予定）
+
+## Common Commands
+- 開発サーバー: `npm run dev`
+- 型チェック: `npm run type-check`
+- ビルド（型チェック込み）: `npm run build`
+
+## Code Style
+- **REQUIRED**: 画面 `Xxx.vue` と同名の `Xxx.ts` に分け、ロジックは `useXxx()` に書く（方針書 5 章）
+- **REQUIRED**: 画面から `v-btn` 等を直接使わず `components/base/` の `Base〜` を使う（方針書 8 章）
+- **REQUIRED**: ストアはデータ置き場（state・setter・reset）のみ。通信・型変換は `features/<業務>/api.ts`（方針書 6 章、13 章）
+- **REQUIRED**: 関数は 50 行以内、ファイルは 300 行以内を目安に分割
+- 命名は方針書 7 章。`features/A` から `features/B` を import しない
+- コード中のコメントとコミットメッセージの本文は日本語（方針書・既存コミットに合わせる）。コミットの種別は Conventional Commits（`feat:` `fix:` `docs:` など）
+
+## Workflow
+1. 既存コードと方針書を読んでから変更する
+2. `npm run build`（vue-tsc + vite build）が通ってからコミットする
+3. 1 PR = 1 機能。作業ブランチから PR を作る
+4. **マージに人の承認は不要**: ビルドが通り、自分でレビュー（`/review`）して問題がなければ、PR を作った Claude がそのままマージしてよい（.claude/rules/git-workflow.md）
+
+## Directory Structure
+- `src/layouts/` PageLayout・PageFooter（全画面共通）
+- `src/components/base/` Vuetify のラッパー部品（Base〜）、`src/components/` CardList・AppNotifier
+- `src/pages/` 業務に属さない画面（start / home / scan / link）。各フォルダの `routes.ts` でルート定義
+- `src/features/<業務>/` 業務単位（types / api / store / link / routes / 画面）
+- `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify、rules）
+- `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
+- `docs/plans/` 実装計画（`/plan` の出力先）
