@@ -10,7 +10,8 @@
 | 画面サイズ | スマホ縦画面（幅 360〜430px）を基準に作る。PC で開いても幅 430px に固定して中央表示 |
 | スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
-| レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer の 3 スロット）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
+| レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
+| フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
@@ -55,6 +56,8 @@ src/
 │  └─ routes.ts                 # 全ルート定義（業務ルートは features から集約）
 ├─ layouts/
 │  ├─ PageLayout.vue            # header / main / footer を持つ共通レイアウト
+│  ├─ PageFooter.vue            # 全画面共通のフッター（4.6）
+│  ├─ PageFooter.ts             # usePageFooter() とフッター項目の型
 │  └─ PageLayout.ts             # usePageLayout()（戻る処理など）
 ├─ pages/                       # 業務に属さない画面
 │  ├─ start/
@@ -177,14 +180,14 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
   <PageLayout>                ← 各画面がこれでラップする
     #header  → <v-app-bar>    （既定: 戻るボタン + タイトル）
     #default → <v-main>       （画面本体）
-    #footer  → <v-footer app> （ボタン類。スロットが空なら出さない）
+    footer   → <PageFooter>   （props の footerItems から描画。空なら出さない）
   </PageLayout>
 </v-app>
 ```
 
 - `v-app-bar` / `v-main` / `v-footer app` は Vuetify のレイアウトシステムに従い、ヘッダー・フッターの高さ分だけ main が自動で余白を取る。
 - ヘッダーは既定実装を持つ。画面ごとに変えたいときだけ `#header` を上書き、右側にボタンを足したいだけなら `#actions` スロットを使う。
-- フッターは画面ごとに中身が違う（検索ボタン、件数表示など）ので `#footer` で差し込む。
+- フッターは画面ごとに中身が違うが、**部品は `PageFooter` 1 つ**。画面は `footerItems`（定義配列）を渡すだけで、フッター用のテンプレートは書かない（4.6）。
 
 ### 4.2 PageLayout の props / slots
 
@@ -196,7 +199,7 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 | slot | `header` | ヘッダー全体の差し替え |
 | slot | `actions` | 既定ヘッダーの右側ボタン |
 | slot | `default` | main 領域 |
-| slot | `footer` | フッター |
+| props | `footerItems` | フッター項目の定義配列（4.6）。省略または空ならフッターを出さない |
 
 ### 4.3 実装イメージ
 
@@ -204,6 +207,7 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 <!-- src/layouts/PageLayout.vue -->
 <script setup lang="ts">
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
+import PageFooter from './PageFooter.vue'
 import { usePageLayout, type PageLayoutProps } from './PageLayout'
 
 const props = withDefaults(defineProps<PageLayoutProps>(), { showBack: true, loading: false })
@@ -230,9 +234,7 @@ const { pageTitle, goBack } = usePageLayout(props)
     </v-container>
   </v-main>
 
-  <v-footer v-if="$slots.footer" app class="pa-2">
-    <slot name="footer" />
-  </v-footer>
+  <PageFooter v-if="footerItems?.length" :items="footerItems" />
 </template>
 ```
 
@@ -240,11 +242,13 @@ const { pageTitle, goBack } = usePageLayout(props)
 // src/layouts/PageLayout.ts
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { FooterItem } from './PageFooter'
 
 export interface PageLayoutProps {
   title?: string
   showBack?: boolean
   loading?: boolean
+  footerItems?: FooterItem[]
 }
 
 export function usePageLayout(props: PageLayoutProps) {
@@ -284,6 +288,89 @@ export function usePageLayout(props: PageLayoutProps) {
 - レイアウトは 1 カラム前提。`v-row` / `v-col` は `cols="12"` を基本にし、横並びはボタン 2 つ程度まで。
 - タップしやすさのため、ボタンは `block` か高さ `size="large"`、リストやカードは 1 項目 48px 以上を目安にする。
 - Capacitor 化の際は、ステータスバー分の余白（safe-area）をその時点で対応する。
+
+### 4.6 フッター（PageFooter）
+
+フッターは画面ごとに中身が違うが、**部品は `PageFooter` 1 つ**を全画面で使う。画面の `.ts` が「フッター項目の定義配列」を作って `PageLayout` の `footerItems` に渡すだけにする。
+
+**フッター項目は 3 種類**（1 つのフッターに混在してよい）
+
+| kind | 見た目 | 押したとき | 例 |
+| --- | --- | --- | --- |
+| `nav` | アイコン＋小さなラベル | 指定の画面へ遷移 | ホーム、一覧へ |
+| `sheet` | アイコン＋小さなラベル | 下からメニュー（`v-bottom-sheet` + `v-list`）を表示し、選んだ項目で遷移または処理 | 「その他」メニュー |
+| `action` | ボタン（`BaseButton`） | 画面の関数を実行 | 検索、クリア、登録 |
+
+```ts
+// src/layouts/PageFooter.ts（型の部分）
+import type { RouteLocationRaw } from 'vue-router'
+
+/** ボトムシートに並べるメニュー 1 行 */
+export interface FooterSheetEntry {
+  icon?: string
+  label: string
+  to?: RouteLocationRaw        // 遷移先（to と onClick はどちらか一方）
+  onClick?: () => void
+}
+
+export type FooterItem =
+  | { kind: 'nav'; icon: string; label: string; to: RouteLocationRaw }
+  | { kind: 'sheet'; icon: string; label: string; title?: string; entries: FooterSheetEntry[] }
+  | {
+      kind: 'action'
+      label: string
+      icon?: string
+      buttonKind?: 'primary' | 'secondary' | 'danger'   // BaseButton の kind
+      disabled?: boolean
+      loading?: boolean
+      onClick: () => void
+    }
+```
+
+**描画のルール（PageFooter 内部）**
+
+- `v-footer app` の中に左から順に並べる。`nav` / `sheet` はアイコンボタン（`BaseIconButton` の縦並び表示）、`action` は残りの幅を分け合う `BaseButton`。
+- `sheet` を押すと `v-bottom-sheet` を開き、`entries` を `v-list` で表示する。項目を選んだらシートを閉じてから遷移／処理する。
+- 遷移・シートの開閉などのロジックは `PageFooter.ts` の `usePageFooter(props)` に置く。
+- 項目が空ならフッター自体を出さない（`main` の余白も自動で消える）。
+
+**画面側の書き方**
+
+フッター項目は画面の `.ts` で `computed` として作る（`loading` や `disabled` を状態に合わせて変えられるように）。
+
+```ts
+// src/features/customer/search/CustomerSearchPage.ts（抜粋）
+const footerItems = computed<FooterItem[]>(() => [
+  { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
+  { kind: 'action', label: 'クリア', buttonKind: 'secondary', onClick: onClear },
+  { kind: 'action', label: '検索', icon: 'mdi-magnify', loading: loading.value, onClick: onSearch },
+])
+```
+
+```ts
+// src/features/customer/detail/CustomerDetailPage.ts（抜粋）
+const footerItems = computed<FooterItem[]>(() => [
+  { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
+  { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
+  {
+    kind: 'sheet',
+    icon: 'mdi-dots-horizontal',
+    label: 'その他',
+    title: '操作を選択',
+    entries: [
+      { icon: 'mdi-pencil', label: '編集', onClick: onEdit },
+      { icon: 'mdi-phone', label: '電話をかける', onClick: onCall },
+    ],
+  },
+])
+```
+
+```vue
+<!-- 画面の .vue 側は渡すだけ -->
+<PageLayout :footer-items="footerItems"> ... </PageLayout>
+```
+
+よく使う項目（ホームへ戻る等）は `layouts/footerPresets.ts` に `homeItem` のような定数で用意し、画面ごとに書き直さない。
 
 ## 5. 画面と .ts の分離規約
 
@@ -552,10 +639,10 @@ const model = defineModel<T | null>()
 | --- | --- | --- |
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `BaseButton`「クリア」「検索」 |
+| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
-| 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。10 章） | 件数表示 |
-| 詳細 | `v-card` + `v-list`（項目名: 値） | `BaseButton`「編集」等（必要に応じて） |
+| 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
+| 詳細 | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、その他（sheet） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
@@ -568,40 +655,34 @@ const model = defineModel<T | null>()
 <!-- src/features/customer/search/CustomerSearchPage.vue -->
 <script setup lang="ts">
 import PageLayout from '@/layouts/PageLayout.vue'
-import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
-const { form, condition, areas, rules, onClear, onSearch, loading } = useCustomerSearchPage()
+const { form, condition, areas, rules, onSearch, loading, footerItems } = useCustomerSearchPage()
 </script>
 
 <template>
-  <PageLayout :loading="loading">
+  <PageLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
       <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
       <BaseTextField v-model="condition.kana" label="カナ" />
       <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
       <BaseSwitch v-model="condition.activeOnly" label="取引中のみ" />
     </v-form>
-
-    <template #footer>
-      <v-row dense>
-        <v-col><BaseButton kind="secondary" block @click="onClear">クリア</BaseButton></v-col>
-        <v-col><BaseButton block :loading="loading" @click="onSearch">検索</BaseButton></v-col>
-      </v-row>
-    </template>
   </PageLayout>
 </template>
 ```
 
 ```ts
 // src/features/customer/search/CustomerSearchPage.ts
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
+import type { FooterItem } from '@/layouts/PageFooter'
+import { homeItem } from '@/layouts/footerPresets'
 import { useCustomerStore } from '../store'
 import { rules } from '@/shared/rules'
 
@@ -627,8 +708,15 @@ export function useCustomerSearchPage() {
     if (ok) router.push({ name: 'customer-list' })
   }
 
+  // フッター項目（onClear / onSearch を参照するので関数の後に置く）
+  const footerItems = computed<FooterItem[]>(() => [
+    homeItem,
+    { kind: 'action', label: 'クリア', buttonKind: 'secondary', onClick: onClear },
+    { kind: 'action', label: '検索', icon: 'mdi-magnify', loading: loading.value, onClick: onSearch },
+  ])
+
   // 6. return
-  return { form, condition, areas, rules, onClear, onSearch, loading }
+  return { form, condition, areas, rules, onSearch, loading, footerItems }
 }
 ```
 
@@ -680,6 +768,7 @@ export const customerListFields: CardField<CustomerListItemView>[] = [
 ```
 
 - `v-card`（`link` 指定でタップ時の波紋あり）＋ `v-card-title` / `v-card-subtitle` / `v-card-text`。
+- 一覧の上に件数（「12 件」）を表示する（`showCount`、既定 `true`）。
 - 0 件のときは「該当するデータがありません」を `v-alert` で表示。
 - 件数が多い場合は `v-infinite-scroll` で追加読み込みに対応できる形にしておく（初版は全件表示）。
 
@@ -690,6 +779,7 @@ export const customerListFields: CardField<CustomerListItemView>[] = [
 | props | `items` | 表示するデータ配列 |
 | props | `fields` | 表示項目の定義（10.1） |
 | props | `itemKey` | 1 件を識別する項目名（例 `'id'`） |
+| props | `showCount` | 一覧の上に件数を表示するか（既定 `true`） |
 | emits | `select` | カード押下時。押されたデータ 1 件を渡す |
 
 ### 10.4 一覧画面の雛形
@@ -701,15 +791,12 @@ import PageLayout from '@/layouts/PageLayout.vue'
 import CardList from '@/components/CardList.vue'
 import { useCustomerListPage } from './CustomerListPage'
 
-const { rows, fields, onSelect } = useCustomerListPage()
+const { rows, fields, onSelect, footerItems } = useCustomerListPage()
 </script>
 
 <template>
-  <PageLayout>
+  <PageLayout :footer-items="footerItems">
     <CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
-    <template #footer>
-      <span class="text-body-2">{{ rows.length }} 件</span>
-    </template>
   </PageLayout>
 </template>
 ```
@@ -721,16 +808,23 @@ import { storeToRefs } from 'pinia'
 import { useCustomerStore } from '../store'
 import { customerListFields } from './listFields'
 import type { CustomerListItemView } from '../types'
+import type { FooterItem } from '@/layouts/PageFooter'
+import { homeItem } from '@/layouts/footerPresets'
 
 export function useCustomerListPage() {
   const router = useRouter()
   const { rows } = storeToRefs(useCustomerStore())
 
+  const footerItems: FooterItem[] = [
+    homeItem,
+    { kind: 'nav', icon: 'mdi-magnify', label: '検索', to: { name: 'customer-search' } },
+  ]
+
   function onSelect(item: CustomerListItemView) {
     router.push({ name: 'customer-detail', params: { id: item.id } })
   }
 
-  return { rows, fields: customerListFields, onSelect }
+  return { rows, fields: customerListFields, onSelect, footerItems }
 }
 ```
 
@@ -894,6 +988,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
+- フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
 - 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
