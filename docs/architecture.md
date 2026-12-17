@@ -15,7 +15,7 @@
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
-| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（11 章） |
+| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（12 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
 
 ---
@@ -94,11 +94,11 @@ src/
 │  └─ CardList.ts
 ├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
 ├─ api/
-│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。11 章）
+│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。12 章）
 │     ├─ customer.ts            # getCustomers / getCustomer 等
 │     └─ model.ts               # リクエスト／レスポンスの型
 └─ shared/
-   ├─ api/                      # 業務共通の通信ロジック（11 章）
+   ├─ api/                      # 業務共通の通信ロジック（12 章）
    │  ├─ ApiError.ts            # エラーの共通形
    │  ├─ callApi.ts             # 業務共通ロジック（ローディング・エラー通知・結果の型）
    │  └─ useApiStatus.ts        # 通信中フラグ・エラーメッセージの共有状態（Pinia）
@@ -480,6 +480,11 @@ export interface CustomerDetailView {
   readonly address: string
   readonly phone: string
   readonly statusLabel: string // 区分コードではなく表示名（例: '取引中'）
+  // 以下は入力ありの詳細画面で入力部の初期値に使う値（11 章）
+  readonly statusCode: string | null
+  readonly nextVisitDateRaw: string   // 'YYYY-MM-DD'、未設定は ''
+  readonly memo: string
+  readonly notify: boolean
 }
 ```
 
@@ -652,7 +657,8 @@ const model = defineModel<T | null>()
 | 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
-| 詳細 | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、その他（sheet） |
+| 詳細（表示のみ） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、その他（sheet） |
+| 詳細（入力あり） | 表示部（`v-card`）＋入力部（`v-form` + `Base〜`）。11 章 | `PageFooter`: ホーム・一覧（nav）、元に戻す・保存（action、保存を強調）、その他（sheet） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
@@ -730,7 +736,7 @@ export function useCustomerSearchPage() {
 }
 ```
 
-一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、通信は 11 章を参照。
+一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、詳細は 11 章、通信は 12 章を参照。
 
 ---
 
@@ -840,16 +846,130 @@ export function useCustomerListPage() {
 
 `CardList.vue` は汎用部品なので `<script setup lang="ts" generic="T">` で型引数を受け、ロジック（項目の振り分け、値の整形）は `CardList.ts` の `useCardList(props)` に置く。
 
-## 11. 通信（業務共通ロジック＋通信用メソッド）
+## 11. 詳細画面（表示のみ／入力あり）
 
-### 11.1 方針
+詳細画面は 2 パターン。どちらも `PageLayout` ＋ `PageFooter` の構成は同じで、main の中身だけが違う。
+
+| パターン | main の構成 | 使う型 |
+| --- | --- | --- |
+| 表示のみ | 表示部（`v-card` + `v-list`、項目名: 値） | `XxxDetailView` |
+| 入力あり | 表示部（変更しない項目）＋ 入力部（`v-form` + `Base〜` 部品） | `XxxDetailView`（表示部）＋ `XxxDetailInput`（入力部） |
+
+### 11.1 入力ありの画面構成
+
+```
+┌ header: ← 顧客詳細 ─────────────┐
+│ [表示部] 氏名・カナ・顧客ID など    │ ← View（読み取り専用）
+│ [入力部] 状態（BaseSelect）         │
+│          次回訪問日（BaseTextField）│ ← Input（v-model）
+│          対応メモ（BaseTextarea）   │
+│          通知する（BaseSwitch）     │
+├ footer: ホーム 一覧 元に戻す 保存 その他 ┤
+└──────────────────────────────┘
+```
+
+- 1 画面に表示部と入力部を両方置く（「編集画面」を別に作らない）。入力項目が多い場合は入力部を `v-card` 単位で区切る。
+- 入力部の型は画面用入力インターフェース `XxxDetailInput`。初期値は表示データから作る（`createCustomerDetailInput(view)`）。
+- 「保存」はフッターの `action`（`emphasis: true`）。「元に戻す」は入力部を読み込み時の値に戻す。
+
+### 11.2 保存と離脱のルール
+
+- **保存**: `v-form` の `validate()` → 業務 API（`updateCustomer`、`callApi` 経由）→ 成功したら `BaseSnackbar` で「保存しました」を出し、返ってきた値で View と Input を作り直す。失敗時は `callApi` がエラーを通知し、入力値はそのまま残す。
+- **変更の検知**: 読み込み時の Input と現在の Input を比べて `isDirty`（変更あり）を `computed` で持つ。変更がないときは「保存」「元に戻す」を `disabled` にする。
+- **離脱の確認**: 変更があるまま戻る・フッターで移動しようとしたら `BaseConfirmDialog` で「変更を破棄して移動しますか？」と確認する（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。
+- 保存中はフッターの「保存」を `loading` にし、二重送信を防ぐ。
+
+### 11.3 画面 .ts の雛形（入力あり）
+
+```ts
+// src/features/customer/detail/CustomerDetailPage.ts（入力ありの例・抜粋）
+import { computed, ref, onMounted } from 'vue'
+import type { VForm } from 'vuetify/components'
+import type { FooterItem } from '@/layouts/PageFooter'
+import { homeItem } from '@/layouts/footerPresets'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import { useCustomerStore } from '../store'
+import { createCustomerDetailInput, type CustomerDetailInput } from '../types'
+
+export function useCustomerDetailPage(props: { id: string }) {
+  const store = useCustomerStore()
+
+  const form = ref<VForm>()
+  const input = ref<CustomerDetailInput>()          // 入力部
+  const original = ref<CustomerDetailInput>()       // 読み込み時の値（元に戻す・変更検知用）
+  const saving = ref(false)
+
+  const view = computed(() => store.detail)        // 表示部（CustomerDetailView）
+  const isDirty = computed(() => JSON.stringify(input.value) !== JSON.stringify(original.value))
+
+  function resetInput() {
+    if (!store.detail) return
+    original.value = createCustomerDetailInput(store.detail)
+    input.value = createCustomerDetailInput(store.detail)
+  }
+
+  async function onSave() {
+    const { valid } = (await form.value?.validate()) ?? { valid: false }
+    if (!valid || !input.value) return
+    saving.value = true
+    const ok = await store.save(props.id, input.value)   // 成功時は store.detail が更新される
+    saving.value = false
+    if (ok) resetInput()
+  }
+
+  useLeaveGuard(isDirty)                              // 変更ありで離れるときに確認
+
+  const footerItems = computed<FooterItem[]>(() => [
+    homeItem,
+    { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
+    { kind: 'action', icon: 'mdi-undo', label: '元に戻す', disabled: !isDirty.value, onClick: resetInput },
+    { kind: 'action', icon: 'mdi-content-save', label: '保存', emphasis: true,
+      disabled: !isDirty.value, loading: saving.value, onClick: onSave },
+    { kind: 'sheet', icon: 'mdi-dots-horizontal', label: 'その他', entries: [/* 電話・地図など */] },
+  ])
+
+  onMounted(async () => {
+    await store.loadDetail(props.id)
+    resetInput()
+  })
+
+  return { form, view, input, footerItems }
+}
+```
+
+```ts
+// src/features/customer/types.ts（追加分）
+
+/** 画面用入力インターフェース: 顧客詳細の入力部 */
+export interface CustomerDetailInput {
+  status: string | null
+  nextVisitDate: string      // 'YYYY-MM-DD'、未入力は ''
+  memo: string
+  notify: boolean
+}
+
+export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDetailInput => ({
+  status: view.statusCode,
+  nextVisitDate: view.nextVisitDateRaw,
+  memo: view.memo,
+  notify: view.notify,
+})
+```
+
+- 入力部の初期値に使う値（区分コードや整形前の日付）は、`XxxDetailView` に表示用とは別の項目として持たせる（例: 表示用 `statusLabel` と入力用 `statusCode`）。
+
+---
+
+## 12. 通信（業務共通ロジック＋通信用メソッド）
+
+### 12.1 方針
 
 - 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
 - 通信用メソッドの呼び出しは、**業務共通の通信ロジック `callApi()`** で包む。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
 - 通信用メソッドは将来 orval で自動生成するクライアントに置き換える前提。**このプロジェクトではまだ orval を導入せず**、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
 - 画面 `.ts` とストアは通信用メソッドを import しない。
 
-### 11.2 呼び出しの層
+### 12.2 呼び出しの層
 
 ```
 画面 .ts（useXxxPage）
@@ -870,7 +990,7 @@ export function useCustomerListPage() {
 | 業務 API | `callApi`、通信用メソッド、通信用の型、`types.ts` |
 | `callApi` | 通信用メソッドには依存しない（全業務共通） |
 
-### 11.3 通信用メソッド（仮実装）
+### 12.3 通信用メソッド（仮実装）
 
 orval の生成物と差し替えやすいよう、名前と形を揃えておく。
 
@@ -897,7 +1017,7 @@ export async function getCustomers(params: GetCustomersParams) {
 }
 ```
 
-### 11.4 callApi（業務共通の通信ロジック）
+### 12.4 callApi（業務共通の通信ロジック）
 
 業務 API から通信用メソッドを呼ぶときの共通入口。
 
@@ -936,7 +1056,7 @@ export async function callApi<T>(
 }
 ```
 
-### 11.5 業務 API（features/<業務>/api.ts）
+### 12.5 業務 API（features/<業務>/api.ts）
 
 ```ts
 // src/features/customer/api.ts
@@ -973,7 +1093,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 - 画面の型（`XxxInput` / `XxxView`、`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信側が orval 生成物に変わっても、画面側を直さずに済むようにするため（5.3）。
 
-### 11.6 将来 orval を導入するとき
+### 12.6 将来 orval を導入するとき
 
 - `api/client/` を orval の生成物に置き換える（関数名・戻り値の形を揃えてあるので、業務 API の import 先を変える程度で済む想定）。
 - 実際の `fetch`（ベース URL、共通ヘッダー、タイムアウト）は orval の mutator として共通化する。
@@ -981,15 +1101,15 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 ---
 
-## 12. 開発ルール（その他）
+## 13. 開発ルール（その他）
 
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
-- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（11.3）。
+- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（12.3）。
 - 画面 `.ts` の単体テストは Vitest（必要になった時点で導入）。
 
 ---
 
-## 13. 決定事項と未決事項
+## 14. 決定事項と未決事項
 
 決定（2026-12-17 確認）:
 
@@ -998,6 +1118,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
+- 詳細画面は「表示のみ」と「入力あり（表示部＋入力部、フッターで保存）」の 2 パターン。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 - フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
