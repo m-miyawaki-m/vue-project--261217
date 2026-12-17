@@ -509,6 +509,9 @@ export interface CustomerSearchInput {
   kana: string
   area: string | null
   activeOnly: boolean
+  lastVisitFrom: string      // 詳細条件
+  lastVisitTo: string
+  staff: string | null
 }
 
 export const createCustomerSearchInput = (): CustomerSearchInput => ({
@@ -517,6 +520,9 @@ export const createCustomerSearchInput = (): CustomerSearchInput => ({
   kana: '',
   area: null,
   activeOnly: false,
+  lastVisitFrom: '',
+  lastVisitTo: '',
+  staff: null,
 })
 
 /** 画面表示用データインターフェース: 顧客一覧のカード 1 件 */
@@ -635,6 +641,8 @@ export const useCustomerStore = defineStore('customer', () => {
 | `BaseAutocomplete` | `v-autocomplete` | `options` | 入力補完付きプルダウン（選択肢が多い） |
 | `BaseTextField` | `v-text-field` | `label`, `rules` | 1 行入力 |
 | `BaseTextarea` | `v-textarea` | `label` | 複数行入力 |
+| `BaseAccordion` | `v-expansion-panels` | `v-model`（開いているパネル） | 検索条件のグループの入れ物（9.1） |
+| `BaseAccordionPanel` | `v-expansion-panel` | `title`, `value`, `filledCount` | 検索条件の 1 グループ。閉じていても入力済みの件数を見出しに出す |
 | `BaseConfirmDialog` | `v-dialog` + `v-card` | `title`, `message` | 確認ダイアログ |
 | `BaseSnackbar` | `v-snackbar` | `type: 'success' \| 'error'` | 通知 |
 
@@ -711,7 +719,7 @@ const model = defineModel<T | null>()
 | --- | --- | --- |
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
+| 検索 | `v-form` + 条件グループごとの `BaseAccordionPanel`（9.1）+ `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
 | 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
@@ -726,27 +734,74 @@ const model = defineModel<T | null>()
 
 ## 9. サンプル雛形（顧客業務の検索画面）
 
+### 9.1 検索条件のグループ化（アコーディオン）
+
+検索条件は**一定数ごとのグループに分け、グループ単位でアコーディオン（`BaseAccordion` / `BaseAccordionPanel`）で開閉できる**ようにする。スマホの縦画面で条件が長くなりすぎないようにするため。
+
+- 1 グループは**4 項目まで**を目安にする。4 項目以下の検索画面はグループ化しない（アコーディオンを出さない）。
+- 最初のグループ（よく使う条件）は**初期状態で開く**。2 つ目以降は閉じておく。複数のグループを同時に開いてよい。
+- 閉じているグループに入力済みの条件があるときは、見出しに「**2 件入力中**」のように件数を出す（隠れた条件で絞り込まれていることに気づけるように）。
+- どのグループを開いているかはストアに持ち、一覧から戻ってきたときも同じ開閉状態にする。
+- 「クリア」は閉じているグループも含めて全条件を消す。
+- 閉じたグループの入力欄も入力チェックの対象にする（`eager` を付けて描画しておく）。チェックで NG があったら、そのグループを開いて知らせる。
+
+グループの定義は画面の `.ts` に配列で書き、どの項目がどのグループかを 1 か所で分かるようにする。
+
+```ts
+// src/features/customer/search/CustomerSearchPage.ts（抜粋）
+import type { CustomerSearchInput } from '../types'
+
+/** 検索条件のグループ定義（4 項目まで／グループ） */
+export const conditionGroups = [
+  { value: 'basic', title: '基本条件', keys: ['code', 'name', 'kana', 'area'] },
+  { value: 'detail', title: '詳細条件', keys: ['activeOnly', 'lastVisitFrom', 'lastVisitTo', 'staff'] },
+] as const satisfies readonly { value: string; title: string; keys: readonly (keyof CustomerSearchInput)[] }[]
+
+// 開いているグループ（ストアに持つ。初期値は最初のグループだけ）
+const { openGroups } = storeToRefs(store)          // 例: ref<string[]>(['basic'])
+
+// グループごとの入力済み件数（閉じた見出しに出す）
+const filledCounts = computed(() =>
+  Object.fromEntries(conditionGroups.map((g) => [g.value, g.keys.filter((k) => isFilled(condition.value[k])).length])),
+)
+```
+
+---
+
+
 ```vue
 <!-- src/features/customer/search/CustomerSearchPage.vue -->
 <script setup lang="ts">
 import PageLayout from '@/layouts/PageLayout.vue'
+import BaseAccordion from '@/components/base/BaseAccordion.vue'
+import BaseAccordionPanel from '@/components/base/BaseAccordionPanel.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
-const { form, condition, areas, rules, onSearch, onScanCode, loading, footerItems } = useCustomerSearchPage()
+const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearch, onScanCode, loading, footerItems } =
+  useCustomerSearchPage()
 </script>
 
 <template>
   <PageLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
-      <BaseTextField v-model="condition.code" label="顧客コード"
-        append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
-      <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
-      <BaseTextField v-model="condition.kana" label="カナ" />
-      <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
-      <BaseSwitch v-model="condition.activeOnly" label="取引中のみ" />
+      <BaseAccordion v-model="openGroups" multiple>
+        <BaseAccordionPanel value="basic" title="基本条件" :filled-count="filledCounts.basic">
+          <BaseTextField v-model="condition.code" label="顧客コード"
+            append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
+          <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
+          <BaseTextField v-model="condition.kana" label="カナ" />
+          <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
+        </BaseAccordionPanel>
+        <BaseAccordionPanel value="detail" title="詳細条件" :filled-count="filledCounts.detail">
+          <BaseSwitch v-model="condition.activeOnly" label="取引中のみ" />
+          <BaseTextField v-model="condition.lastVisitFrom" label="最終来店日（から）" />
+          <BaseTextField v-model="condition.lastVisitTo" label="最終来店日（まで）" />
+          <BaseSelect v-model="condition.staff" label="担当者" :options="staffs" clearable />
+        </BaseAccordionPanel>
+      </BaseAccordion>
     </v-form>
   </PageLayout>
 </template>
@@ -1415,6 +1470,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 最終的には Capacitor でネイティブアプリ化する。当面は画面レイアウトのみ、スマホサイズで作る。
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
+- 検索条件は 4 項目程度ごとのグループに分け、アコーディオン（`BaseAccordion`）で開閉できるようにする。最初のグループは開いておき、閉じたグループは入力済み件数を見出しに出す。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 - 詳細画面は 1 画面で表示モード／編集モードを切り替える（画面遷移しない）。フッターの「編集」で編集モードになり、フッターがキャンセル・元に戻す・保存に変わる。保存成功・キャンセルで表示モードに戻る。
 - バーコード・QR・OCR・RFID の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。RFID は押して開始／停止の連続読み取りで、重複はまとめ、出力設定は任意。読み取り処理はモード別の `.ts`（当面は仮実装）。
