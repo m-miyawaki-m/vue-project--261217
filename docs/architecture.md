@@ -14,8 +14,9 @@
 | フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
+| 読み取り | バーコード・QR・OCR は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替え、結果は呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）（12 章） |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
-| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（12 章） |
+| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
 
 ---
@@ -63,10 +64,13 @@ src/
 │  ├─ start/
 │  │  ├─ AppStartPage.vue       # App（最初の画面）
 │  │  └─ AppStartPage.ts
-│  └─ home/
-│     ├─ HomePage.vue           # Home（メニュー画面）
-│     ├─ HomePage.ts
-│     └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
+│  ├─ home/
+│  │  ├─ HomePage.vue           # Home（メニュー画面）
+│  │  ├─ HomePage.ts
+│  │  └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
+│  └─ scan/
+│     ├─ ScanPage.vue           # 読み取り画面（全業務共通。12 章）
+│     └─ ScanPage.ts
 ├─ features/                    # 業務単位
 │  └─ customer/                 # 例: 顧客業務
 │     ├─ routes.ts              # この業務の 3 ルート
@@ -94,14 +98,21 @@ src/
 │  └─ CardList.ts
 ├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
 ├─ api/
-│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。12 章）
+│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。13 章）
 │     ├─ customer.ts            # getCustomers / getCustomer 等
 │     └─ model.ts               # リクエスト／レスポンスの型
 └─ shared/
-   ├─ api/                      # 業務共通の通信ロジック（12 章）
+   ├─ api/                      # 業務共通の通信ロジック（13 章）
    │  ├─ ApiError.ts            # エラーの共通形
    │  ├─ callApi.ts             # 業務共通ロジック（ローディング・エラー通知・結果の型）
    │  └─ useApiStatus.ts        # 通信中フラグ・エラーメッセージの共有状態（Pinia）
+   ├─ scan/                     # 読み取りの共通処理（12 章）
+   │  ├─ types.ts               # ScanMode / ScanRequest / ScanResult
+   │  ├─ useScan.ts             # openScan()（呼び出し）・useScanResult()（結果の受け取り）
+   │  └─ engines/               # モード別の読み取り処理（今は仮実装）
+   │     ├─ barcodeEngine.ts
+   │     ├─ qrEngine.ts
+   │     └─ ocrEngine.ts
    ├─ rules.ts
    └─ types.ts
 
@@ -120,6 +131,7 @@ src/
 /                          → App（最初の画面: アプリ名・開始ボタン等）
  └─ /home                  → Home（メニュー画面）
      └─ /customer/search        → 検索
+         ├─ /scan?modes=…       → 読み取り（バーコード／QR／OCR。結果を検索条件へ返す）
          └─ /customer/list      → 一覧（カード）
              └─ /customer/:id   → 詳細
 ```
@@ -131,6 +143,7 @@ src/
 | `/<業務>/search` | `<業務>-search` | 検索 |
 | `/<業務>/list` | `<業務>-list` | 一覧 |
 | `/<業務>/:id` | `<業務>-detail` | 詳細（表示モード／編集モードを同じ画面で切り替え） |
+| `/scan` | `scan` | 読み取り（全業務共通。パラメータはクエリで渡す。12 章） |
 
 - 画面コンポーネントは `() => import(...)` の遅延読み込み。
 - 遷移は必ず `name` 指定（`router.push({ name: 'customer-list' })`）。パス文字列の直書きはしない。
@@ -451,6 +464,7 @@ export function useXxxPage(props?: Props) {
 
 /** 画面用入力インターフェース: 顧客検索画面の入力項目 */
 export interface CustomerSearchInput {
+  code: string               // 顧客コード（読み取り画面から入力できる）
   name: string
   kana: string
   area: string | null
@@ -458,6 +472,7 @@ export interface CustomerSearchInput {
 }
 
 export const createCustomerSearchInput = (): CustomerSearchInput => ({
+  code: '',
   name: '',
   kana: '',
   area: null,
@@ -661,6 +676,7 @@ const model = defineModel<T | null>()
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
 | 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
 | 詳細（編集モード） | 変更できる項目だけ `Base〜` の入力欄に切り替え。11 章 | `PageFooter`: キャンセル・元に戻す・保存（action、保存を強調） |
+| 読み取り | モード切替（`BaseButtonToggle`）、カメラ表示枠、読み取り結果（`v-card`）。12 章 | `PageFooter`: キャンセル・ライト・確定（action、確定を強調） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
@@ -678,12 +694,14 @@ import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
-const { form, condition, areas, rules, onSearch, loading, footerItems } = useCustomerSearchPage()
+const { form, condition, areas, rules, onSearch, onScanCode, loading, footerItems } = useCustomerSearchPage()
 </script>
 
 <template>
   <PageLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
+      <BaseTextField v-model="condition.code" label="顧客コード"
+        append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
       <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
       <BaseTextField v-model="condition.kana" label="カナ" />
       <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
@@ -738,7 +756,7 @@ export function useCustomerSearchPage() {
 }
 ```
 
-一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、詳細は 11 章、通信は 12 章を参照。
+一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、詳細は 11 章、読み取りは 12 章、通信は 13 章を参照。
 
 ---
 
@@ -994,16 +1012,127 @@ export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDet
 
 ---
 
-## 12. 通信（業務共通ロジック＋通信用メソッド）
+## 12. 読み取り画面（バーコード／QR／OCR）
 
 ### 12.1 方針
+
+- **画面は 1 つ**（`pages/scan/ScanPage`、ルート `scan`）。バーコード・QR・OCR を別画面にはしない。カメラ表示・ヘッダー／フッター・結果の返し方が共通で、違うのは「読み取り処理」だけのため。
+- **呼び出し元がパラメータで動きを決める**: 使えるモード（1 つ〜3 つ）、最初のモード、結果を入れる先（`target`）、タイトル。
+- **読み取り処理はモード別の `.ts`**（`shared/scan/engines/`）に分け、同じインターフェース `ScanEngine` で扱う。画面はモードに応じてエンジンを差し替えるだけ。
+- 今は画面レイアウトが目的なので、エンジンは**仮実装**（一定時間後にサンプル値を返す）。実機での読み取りは Capacitor 化のときに差し替える（12.5）。
+
+### 12.2 呼び出し方と結果の受け取り
+
+```ts
+// src/shared/scan/types.ts
+export type ScanMode = 'barcode' | 'qr' | 'ocr'
+
+export interface ScanRequest {
+  modes: ScanMode[]          // 使えるモード。1 つならモード切替を出さない
+  initialMode?: ScanMode     // 省略時は modes[0]
+  target: string             // 結果の受け取り先を識別するキー（例: 'customer-search.code'）
+  title?: string             // ヘッダーのタイトル（省略時「読み取り」）
+}
+
+export interface ScanResult {
+  target: string
+  mode: ScanMode
+  value: string              // 読み取った文字列（OCR は認識したテキスト）
+  format?: string            // バーコードの種類（EAN-13、CODE128 など）
+}
+```
+
+- **呼び出し**: `openScan(request)` が `router.push({ name: 'scan', query: { modes: 'barcode,qr', target, title } })` を行う。パラメータはクエリで渡す（再読み込みしても復元できる）。
+- **結果の返し方**: 読み取り画面で「確定」を押すと、結果を `useScanStore`（Pinia）に置いて `router.back()` で呼び出し元に戻る。
+- **受け取り**: 呼び出し元の画面 `.ts` は `useScanResult(target, (result) => { ... })` を書いておく。画面に戻ったときにストアに自分宛て（`target` が一致）の結果があれば受け取り、ストアからは消す（1 回だけ受け取る）。
+- キャンセル時は結果を置かずに戻るだけ。
+
+```ts
+// 呼び出し元: src/features/customer/search/CustomerSearchPage.ts（抜粋）
+import { openScan, useScanResult } from '@/shared/scan/useScan'
+
+const SCAN_TARGET = 'customer-search.code'
+
+function onScanCode() {
+  openScan({ modes: ['barcode', 'qr', 'ocr'], target: SCAN_TARGET, title: '顧客コードの読み取り' })
+}
+
+useScanResult(SCAN_TARGET, (result) => {
+  condition.value.code = result.value       // 検索条件（画面用入力インターフェース）に入れる
+})
+```
+
+```vue
+<!-- 呼び出し元の .vue: 入力欄の右端に読み取りアイコンを付ける -->
+<BaseTextField v-model="condition.code" label="顧客コード"
+  append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
+```
+
+- 検索画面では「入力欄の右端の読み取りアイコン」から呼ぶのを基本にする（どの項目に入るかが明確なため）。
+- 1 項目だけ読み取りたい場合は `modes: ['barcode']` のように 1 つだけ渡す。
+
+### 12.3 読み取り画面の構成
+
+```
+┌ header: ← 顧客コードの読み取り ───┐
+│ [バーコード][ QR ][ 文字 ]   ← BaseButtonToggle（modes が 1 つなら出さない）
+│ ┌────────────────────┐ │
+│ │      カメラ表示（枠ガイド）     │ │ ← バーコード/QR は自動検出、OCR は枠内を撮影
+│ └────────────────────┘ │
+│ 枠に合わせてください（モード別の案内）   │
+│ ┌ 読み取り結果 ──────────┐ │
+│ │ 4901234567894  EAN-13   再読み取り│ │ ← v-card。結果が出るまでは非表示
+│ └────────────────────┘ │
+├ footer: キャンセル  ライト  確定 ───┤ ← OCR モードでは「確定」の代わりに「撮影」
+└──────────────────────────┘
+```
+
+| フッター項目 | 動き |
+| --- | --- |
+| キャンセル | 結果を返さずに呼び出し元へ戻る |
+| ライト | カメラのライトを点ける／消す（端末が対応している場合のみ表示） |
+| 確定（強調） | 読み取り結果を呼び出し元に返して戻る。結果が出るまでは無効 |
+| 撮影（強調、OCR のみ） | 枠内を撮影して文字認識する。結果が出たら「確定」に変わる |
+
+- 読み取り結果は「再読み取り」で消して読み直せる。OCR の結果は呼び出し元へ返す前に `BaseTextField` で手直しできるようにする。
+
+### 12.4 読み取り処理（エンジン）の分け方
+
+```ts
+// src/shared/scan/engines/types.ts
+export interface ScanEngine {
+  /** カメラ表示を始め、読み取れたら onDetect を呼ぶ（OCR は capture() で 1 回読む） */
+  start(view: HTMLElement, onDetect: (value: string, format?: string) => void): Promise<void>
+  stop(): Promise<void>
+  capture?(): Promise<string>          // OCR 用
+  setTorch?(on: boolean): Promise<void>
+}
+```
+
+- `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` がそれぞれ `ScanEngine` を実装する。`ScanPage.ts` はモードに対応するエンジンを選ぶだけで、モード別の分岐を画面に書かない。
+- **今は仮実装**: `start()` から 1.5 秒後にサンプル値（例: `4901234567894`）を `onDetect` に渡す。カメラは使わず、表示枠はグレーの領域にする。
+
+### 12.5 実機対応の候補（Capacitor 化のとき）
+
+| モード | 候補 | 備考 |
+| --- | --- | --- |
+| バーコード／QR | `@capacitor-mlkit/barcode-scanning`（ML Kit） | 1 つのプラグインで両方に対応。ブラウザ確認用には `@zxing/browser` |
+| OCR | `@pantrist/capacitor-plugin-ml-kit-text-recognition` または `@capacitor-community/image-to-text` | ブラウザ確認用には `tesseract.js`（日本語は精度・速度に注意） |
+
+- どれを使うかは Capacitor 化のときに実機で試して決める（未決事項）。エンジンの中だけを差し替え、画面と呼び出し方は変えない。
+
+---
+
+## 13. 通信（業務共通ロジック＋通信用メソッド）
+
+### 13.1 方針
 
 - 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
 - 通信用メソッドの呼び出しは、**業務共通の通信ロジック `callApi()`** で包む。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
 - 通信用メソッドは将来 orval で自動生成するクライアントに置き換える前提。**このプロジェクトではまだ orval を導入せず**、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
 - 画面 `.ts` とストアは通信用メソッドを import しない。
 
-### 12.2 呼び出しの層
+### 13.2 呼び出しの層
 
 ```
 画面 .ts（useXxxPage）
@@ -1024,7 +1153,7 @@ export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDet
 | 業務 API | `callApi`、通信用メソッド、通信用の型、`types.ts` |
 | `callApi` | 通信用メソッドには依存しない（全業務共通） |
 
-### 12.3 通信用メソッド（仮実装）
+### 13.3 通信用メソッド（仮実装）
 
 orval の生成物と差し替えやすいよう、名前と形を揃えておく。
 
@@ -1051,7 +1180,7 @@ export async function getCustomers(params: GetCustomersParams) {
 }
 ```
 
-### 12.4 callApi（業務共通の通信ロジック）
+### 13.4 callApi（業務共通の通信ロジック）
 
 業務 API から通信用メソッドを呼ぶときの共通入口。
 
@@ -1090,7 +1219,7 @@ export async function callApi<T>(
 }
 ```
 
-### 12.5 業務 API（features/<業務>/api.ts）
+### 13.5 業務 API（features/<業務>/api.ts）
 
 ```ts
 // src/features/customer/api.ts
@@ -1127,7 +1256,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 - 画面の型（`XxxInput` / `XxxView`、`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信側が orval 生成物に変わっても、画面側を直さずに済むようにするため（5.3）。
 
-### 12.6 将来 orval を導入するとき
+### 13.6 将来 orval を導入するとき
 
 - `api/client/` を orval の生成物に置き換える（関数名・戻り値の形を揃えてあるので、業務 API の import 先を変える程度で済む想定）。
 - 実際の `fetch`（ベース URL、共通ヘッダー、タイムアウト）は orval の mutator として共通化する。
@@ -1135,15 +1264,15 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 ---
 
-## 13. 開発ルール（その他）
+## 14. 開発ルール（その他）
 
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
-- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（12.3）。
+- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（13.3）。
 - 画面 `.ts` の単体テストは Vitest（必要になった時点で導入）。
 
 ---
 
-## 14. 決定事項と未決事項
+## 15. 決定事項と未決事項
 
 決定（2026-12-17 確認）:
 
@@ -1153,6 +1282,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
 - 詳細画面は 1 画面で表示モード／編集モードを切り替える（画面遷移しない）。フッターの「編集」で編集モードになり、フッターがキャンセル・元に戻す・保存に変わる。保存成功・キャンセルで表示モードに戻る。
+- バーコード・QR・OCR の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・結果の受け取り先）で切り替え、結果は呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（当面は仮実装）。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 - フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
@@ -1163,3 +1293,4 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 1. 実 API の認証方式。
 2. orval を導入する時期と、OpenAPI 定義の置き場所。
+3. 読み取りの実機用プラグイン（12.5 の候補から、Capacitor 化のときに実機で選ぶ）。
