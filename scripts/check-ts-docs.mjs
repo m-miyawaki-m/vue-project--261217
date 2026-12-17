@@ -9,6 +9,11 @@
  * 使い方: `node scripts/check-ts-docs.mjs`（通常は `npm run docs:check` から呼ぶ）
  */
 import { spawnSync } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+
+// typedoc.json の projectDocuments が docs/reference/ を探すので、まだ `npm run docs` をしていない
+// （clone 直後など）ときでも落ちないようにフォルダだけ作っておく（中身がない旨の警告は下で除く）
+mkdirSync('docs/reference', { recursive: true })
 
 const result = spawnSync('npx', ['typedoc', '--emit', 'none', '--logLevel', 'Warn', '--validation.notDocumented'], {
   encoding: 'utf8',
@@ -20,7 +25,8 @@ const output = `${result.stdout}${result.stderr}`.replace(/\x1b\[[0-9;]*m/g, '')
 const lines = output.split('\n')
 const missing = lines.filter((l) => l.includes('ドキュメントがありません') && !l.includes('__type'))
 const otherWarnings = lines.filter(
-  (l) => l.includes('[warning]') && !l.includes('ドキュメントがありません') && !/件のエラーと/.test(l),
+  (l) => l.includes('[warning]') && !l.includes('ドキュメントがありません') && !/件のエラーと/.test(l) &&
+    !l.includes('components.md'),
 )
 const errors = lines.filter((l) => l.includes('[error]'))
 
