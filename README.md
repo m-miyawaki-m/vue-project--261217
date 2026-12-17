@@ -8,10 +8,10 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ。
 
 ## 動かし方
 
-Node.js 22 系・npm 10 系（`.nvmrc` と `package.json` の `engines` で固定。合わない環境では `npm ci` / `npm install` がエラーで止まる）。
+Node.js 24 系・npm 11 系（`.nvmrc` と `package.json` の `engines` で固定。合わない環境では `npm ci` / `npm install` がエラーで止まる）。
 
 ```bash
-nvm install && nvm use   # .nvmrc の Node 22 に合わせる（初回は nvm install）
+nvm install && nvm use   # 任意: nvm を使う場合は .nvmrc の Node 24 に合わせる
 npm ci                   # package-lock.json の通りに入れる（lock を書き換えない）
 npm run dev         # 開発サーバー（http://localhost:5173/）
 npm run type-check  # 型チェック（vue-tsc）
