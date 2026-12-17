@@ -1,10 +1,17 @@
+/**
+ * 仮の読み取りデバイス（ブラウザ・現段階で使う。方針書 12.8）。
+ *
+ * @packageDocumentation
+ */
 import type { ScanItem, ScanMode } from '../types'
 import type { ScanDevice } from './types'
 
-/** 仮実装（ブラウザ・現段階）。少し待ってサンプル値を返す */
+/** 仮実装（ブラウザ・現段階）。少し待ってサンプル値を返す。1 回読み取りの待ち時間（ミリ秒） */
 const SCAN_DELAY_MS = 800
+/** RFID の連続読み取りで 1 件届く間隔（ミリ秒） */
 const RFID_INTERVAL_MS = 400
 
+/** モードごとのサンプル値（読むたびに順番に返す） */
 const SAMPLES: Record<Exclude<ScanMode, 'rfid'>, ScanItem[]> = {
   barcode: [
     { mode: 'barcode', value: '4901234567894', format: 'EAN-13' },
@@ -21,13 +28,23 @@ const SAMPLES: Record<Exclude<ScanMode, 'rfid'>, ScanItem[]> = {
   ],
 }
 
+/** RFID のサンプルタグ（6 枚。ランダムに届く） */
 const RFID_TAGS = Array.from({ length: 6 }, (_, i) => `E200 3411 B802 0000 0000 00${String(i + 1).padStart(2, '0')}`)
 
+/** モードごとの次に返すサンプルの番号 */
 const counters: Record<string, number> = {}
+/** RFID の連続読み取りのタイマー */
 let timer: ReturnType<typeof setInterval> | null = null
 
+/** 指定ミリ秒待つ */
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/**
+ * 次のサンプルを返す（最後まで行ったら先頭に戻る）。
+ *
+ * @param mode - 読み取りモード（RFID 以外）
+ * @returns サンプル 1 件（コピー）
+ */
 function nextSample(mode: Exclude<ScanMode, 'rfid'>): ScanItem {
   const list = SAMPLES[mode]
   const i = counters[mode] ?? 0
@@ -35,6 +52,14 @@ function nextSample(mode: Exclude<ScanMode, 'rfid'>): ScanItem {
   return { ...list[i % list.length]! }
 }
 
+/**
+ * 仮の読み取りデバイス。
+ *
+ * - 1 回読み取り: 少し待ってから、モードごとのサンプル値を順番に返す（RFID なら null）。
+ * - 連続読み取り（RFID）: 一定間隔でサンプルタグをランダムに通知する。同じタグも繰り返し届く（重複のまとめはエンジン側）。
+ *
+ * どのモードにも対応し、常に使える。実機を使わない設定（既定）では `getDevice()` が必ずこれを返す。
+ */
 export const mockDevice: ScanDevice = {
   kind: 'mock',
   supports: () => true,

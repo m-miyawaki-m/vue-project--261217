@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 顧客詳細画面（`/customer/:id`。方針書 11 章）。
+ *
+ * 1 画面で表示モードと編集モードを切り替える。変更しない項目は常に表示、変更できる項目（状態・次回訪問日・対応メモ・通知）は
+ * 編集モードのときだけ入力欄になる（並び順は同じ）。ロジックは CustomerDetailPage.ts（useCustomerDetailPage）。
+ */
 import PageLayout from '@/layouts/PageLayout.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
@@ -7,7 +13,10 @@ import BaseTextarea from '@/components/base/BaseTextarea.vue'
 import CustomerDetailItem from './CustomerDetailItem.vue'
 import { useCustomerDetailPage } from './CustomerDetailPage'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{
+  /** 顧客ID（ルートの :id がそのまま渡る） */
+  id: string
+}>()
 const { form, view, fixedRows, input, statuses, isEditing, title, fieldRules, footerItems } =
   useCustomerDetailPage(props)
 </script>

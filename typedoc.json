@@ -1,0 +1,70 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "vue-project-261217 仕様書",
+  "entryPoints": [
+    "src"
+  ],
+  "entryPointStrategy": "expand",
+  "exclude": [
+    "**/*.vue",
+    "**/*.d.ts"
+  ],
+  "tsconfig": "tsconfig.app.json",
+  "skipErrorChecking": true,
+  "plugin": [
+    "typedoc-plugin-markdown"
+  ],
+  "outputs": [
+    {
+      "name": "html",
+      "path": "docs/reference/html"
+    },
+    {
+      "name": "markdown",
+      "path": "docs/reference/markdown"
+    }
+  ],
+  "readme": "none",
+  "lang": "ja",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "sort": [
+    "source-order"
+  ],
+  "categorizeByGroup": true,
+  "blockTags": [
+    "@param",
+    "@returns",
+    "@throws",
+    "@example",
+    "@remarks",
+    "@see",
+    "@typeParam",
+    "@defaultValue",
+    "@deprecated",
+    "@internal"
+  ],
+  "validation": {
+    "notExported": false,
+    "invalidLink": true,
+    "notDocumented": false
+  },
+  "requiredToBeDocumented": [
+    "Function",
+    "Interface",
+    "TypeAlias",
+    "Variable",
+    "Class",
+    "Method",
+    "Property",
+    "Enum",
+    "EnumMember",
+    "Accessor",
+    "Constructor",
+    "Parameter"
+  ],
+  "projectDocuments": [
+    "docs/reference/components.md"
+  ],
+  "gitRevision": "main"
+}

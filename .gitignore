@@ -7,3 +7,6 @@ dist
 .idea
 .DS_Store
 npm-debug.log*
+
+# 仕様書（npm run docs の生成物）
+docs/reference/

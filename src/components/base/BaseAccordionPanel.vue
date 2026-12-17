@@ -1,6 +1,14 @@
 <script setup lang="ts">
+/**
+ * アコーディオンの 1 グループ（`v-expansion-panel` のラッパー。方針書 9.1）。
+ *
+ * `BaseAccordion` の中に置く。閉じていても中身を描画する（eager）ので、閉じたグループの入力欄も入力チェックの対象になる。
+ * 入力済みの項目があれば、見出しの右に「n 件入力中」を出す。
+ */
 defineProps<{
+  /** グループの見出し */
   title: string
+  /** グループの識別値（BaseAccordion の v-model に入る値） */
   value: string
   /** グループ内で入力済みの項目数。0 より大きいと見出しに「n 件入力中」を出す */
   filledCount?: number
@@ -18,6 +26,7 @@ defineProps<{
       </v-chip>
     </v-expansion-panel-title>
     <v-expansion-panel-text>
+      <!-- @slot グループの中身（入力欄を並べる） -->
       <slot />
     </v-expansion-panel-text>
   </v-expansion-panel>

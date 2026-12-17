@@ -1,8 +1,17 @@
 <script setup lang="ts">
+/**
+ * 確認ダイアログ（`v-dialog` のラッパー。方針書 8.2）。
+ *
+ * 画面には置かない。AppNotifier が 1 つだけ持ち、`useConfirm()`・`useNotify().alert()` から開かれる。
+ * 外側をタップしても閉じない（persistent）。どちらかのボタンを押すと ok / cancel を通知する（閉じるのは親）。
+ */
 withDefaults(
   defineProps<{
+    /** 見出し */
     title: string
+    /** 本文（改行は表示に反映される） */
     message: string
+    /** OK ボタンの文言 */
     okText?: string
     /** null でキャンセルボタンを出さない（重いエラーの通知など） */
     cancelText?: string | null
@@ -11,8 +20,14 @@ withDefaults(
   }>(),
   { okText: 'OK', cancelText: 'キャンセル', kind: 'primary' },
 )
+/** v-model: 開いているか */
 const open = defineModel<boolean>({ default: false })
-const emit = defineEmits<{ ok: []; cancel: [] }>()
+const emit = defineEmits<{
+  /** OK ボタンが押された */
+  ok: []
+  /** キャンセルボタンが押された */
+  cancel: []
+}>()
 </script>
 
 <template>

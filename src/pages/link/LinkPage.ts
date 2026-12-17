@@ -1,3 +1,8 @@
+/**
+ * 紐づけ画面（`/link`）の画面ロジック（方針書 12.7）。
+ *
+ * @packageDocumentation
+ */
 import { computed, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { FooterItem } from '@/layouts/PageFooter'
@@ -12,9 +17,34 @@ import { scanItemKind } from '@/pages/scan/scanItems'
 
 /** 読み取り画面 → 紐づけ画面 → 呼び出し元 の戻り幅（読み取り画面を開いた画面まで戻る） */
 const BACK_TO_CALLER = -2
+/** ID の確認で「見つからない」を表す HTTP ステータス */
 const NOT_FOUND = 404
 
-/** 紐づけ画面（方針書 12.7）。読み取り画面から引き継いだ値を、業務ごとの ○○ID に紐づけて登録する */
+/**
+ * 紐づけ画面のロジック。読み取り画面から引き継いだ値を、業務ごとの ○○ID に紐づけて登録する。
+ *
+ * 業務ごとの処理（ID の名前・確認・登録）は、ストアの `linkRequest.kind` で {@link getLinkHandler} から取り出す。
+ * 登録できるのは「ID の確認が済み」かつ「紐づける値が 1 件以上」のときだけ。
+ *
+ * - ID は入力するか、その場でバーコードを読み取る（画面は移らない）。ID を変えると確認はやり直し。
+ * - 「登録」成功・「キャンセル」で、読み取り画面を開いた画面まで戻る（2 画面戻る）。
+ * - 「読み取りに戻る」では、入力した ID と一覧（削除も反映）を読み取り画面へ引き継ぐ。
+ * - 処理が登録されていない kind で開かれたときは、エラー表示と「閉じる」だけを出す。
+ *
+ * @returns 表示に使う値と操作。
+ * - `title` / `idLabel` … タイトル（「顧客IDに紐づけ」など）と ID の名前
+ * - `hasHandler` … 業務の処理が見つかったか
+ * - `idValue` … 入力中の ID
+ * - `verifiedName` … 確認できた ID の表示名（未確認なら空文字）
+ * - `idError` … ID の確認エラー（なければ空文字）
+ * - `verifying` / `readingId` … ID の確認中・読み取り中か
+ * - `items` … 紐づける読み取り結果
+ * - `footerItems` … フッター項目（キャンセル／読み取りに戻る／登録）
+ * - `scanItemKind(item)` … 一覧の 2 行目に出す種類
+ * - `onVerify()` … ID を確認する（入力欄の確定時）
+ * - `onReadId()` … ID をバーコードで読み取り、確認まで行う
+ * - `onRemove(index)` … 紐づける値から 1 件除く
+ */
 export function useLinkPage() {
   // 1. 依存
   const router = useRouter()
@@ -50,6 +80,7 @@ export function useLinkPage() {
   )
 
   // 4. 関数
+  /** ID を確認する。確認中に ID が書き換えられたら結果を捨てる */
   async function onVerify() {
     const id = idValue.value.trim()
     verifiedName.value = ''
@@ -82,20 +113,28 @@ export function useLinkPage() {
     }
   }
 
+  /**
+   * 紐づける値から 1 件除く。
+   *
+   * @param index - 除く行の位置
+   */
   function onRemove(index: number) {
     items.value = items.value.filter((_, i) => i !== index)
   }
 
+  /** キャンセル。確認のうえ、登録せずに呼び出し元まで戻る */
   async function onCancel() {
     if (!(await confirm('紐づけを登録せずに戻りますか？', { kind: 'danger', okText: '戻る' }))) return
     finished = true
     router.go(BACK_TO_CALLER)
   }
 
+  /** 読み取り画面へ戻る（値の引き継ぎは離脱時に行う） */
   function onBackToScan() {
     router.back()
   }
 
+  /** 登録。成功したら知らせて呼び出し元まで戻る */
   async function onSave() {
     if (!handler || !canSave.value) return
     saving.value = true

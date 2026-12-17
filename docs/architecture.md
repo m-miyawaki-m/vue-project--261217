@@ -18,6 +18,7 @@
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
 | 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
+| コメント・仕様書 | Javadoc 相当として **TSDoc**（`/** */` と `@param` `@returns` など）を全ファイルに書き、**`npm run docs`** で仕様書（TS は TypeDoc で HTML／Markdown、Vue コンポーネントは vue-docgen-api で props／emits／slots の一覧）を生成する。抜けは `npm run docs:check` で検出する（16 章） |
 
 ---
 
@@ -1718,6 +1719,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
 - 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（13.3）。
 - 画面 `.ts` の単体テストは Vitest（必要になった時点で導入）。
+- コードを足したら TSDoc も書き、`npm run docs:check` が通ることを PR の条件にする（16 章）。
 
 ---
 
@@ -1741,6 +1743,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
 - 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
+- 各関数・型・コンポーネントには厚めの日本語 TSDoc を書き、コメントから仕様書を生成する（TypeDoc＋vue-docgen-api。16 章）。
 
 未決:
 
@@ -1750,3 +1753,94 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 4. 外部機器のメーカー・機種と SDK（`.aar`）。その SDK が対応するモード（バーコード／QR／OCR／RFID のどれか）と、トリガーキーの通知方法。
 5. モードごとのデバイスの優先順（12.8 の `deviceConfig` は仮の案）。
 6. Capacitor 9 へ上げる時期（Capacitor 8 は公式ドキュメント上メンテナンス終了扱いのため）。
+
+---
+
+## 16. コメント（TSDoc）と仕様書の生成
+
+### 16.1 方針
+
+- TypeScript／Vue には Java の Javadoc にあたる標準の仕組みとして **TSDoc**（`/** ... */` の中に `@param` `@returns` などのタグを書く書き方）がある。エディター（VS Code／Volar）のホバー表示にもそのまま出る。
+- このプロジェクトでは **すべての関数・型・ストア・composable・コンポーネントに TSDoc を書き**、コメントから仕様書を生成する。
+  - `.ts` … **TypeDoc**（`typedoc` + `typedoc-plugin-markdown`）で HTML と Markdown を生成する。
+  - `.vue` … **vue-docgen-api** で props／emits／slots／v-model を読み取り、`scripts/gen-component-docs.mjs` で 1 ファイルの Markdown にする（TypeDoc の HTML にも「Vueコンポーネント仕様」として載る）。
+- 生成物はコミットしない（`docs/reference/` は .gitignore 済み）。必要なときに `npm run docs` で作り直す。
+
+| コマンド | 内容 | 出力先 |
+| --- | --- | --- |
+| `npm run docs` | 仕様書を生成する | `docs/reference/html/index.html`（ブラウザで開く）、`docs/reference/markdown/`、`docs/reference/components.md` |
+| `npm run docs:check` | TSDoc の抜けを調べる（抜けがあれば失敗） | なし（一覧を表示） |
+
+### 16.2 何に書くか（必須）
+
+| 対象 | 書く場所 | 必須の内容 |
+| --- | --- | --- |
+| ファイル（モジュール） | ファイル先頭（import より前） | 何のファイルか 1〜3 行＋方針書の章。最後に `@packageDocumentation` |
+| export する関数・composable | 宣言の直前 | 1 行目に要約（何をするか）、空行のあと詳しい説明（いつ・なぜ使うか、処理の流れ、境界の扱い）。引数ごとに `@param`、戻り値があれば `@returns`、例外を投げるなら `@throws` |
+| composable・ストア（戻り値がオブジェクト） | 宣言の直前 | `@returns` にメンバーを箇条書きで全部書く（1 行に 1 メンバー、「- `名前` … 説明」の形）。型推論の戻り値は TypeDoc が個別に説明を拾えないため |
+| interface・type | 宣言の直前とプロパティごと | 型の役割。プロパティごとに 1 行（単位・形式・未入力時の値など）。既定値は `@defaultValue` |
+| export する定数 | 宣言の直前 | 何の値か、変えるとどうなるか |
+| クラス | クラス・コンストラクター・メソッド・getter ごと | 関数と同じ |
+| Vue コンポーネント | `<script setup>` の**先頭**（import より前）の `/** */` | 何の部品か、どこで使うか、ロジックの置き場所（`Xxx.ts` の `useXxx`）。使い方の例があれば `@example` |
+| props | `defineProps<{ ... }>()` の各項目（Props 型を `.ts` に置くときは interface 側） | 1 行の説明。既定値は `withDefaults` から自動で拾う |
+| emits | `defineEmits<{ ... }>()` の各項目 | いつ通知するか、引数は何か |
+| v-model | `defineModel` の直前の `/** */` | `v-model: 何の値か` |
+| slots | `<slot>` の直前の `<!-- @slot 説明 -->` | 何を差し込む場所か |
+
+- 内部の（export しない）関数・定数にも 1 行の `/** */` を付ける（仕様書には出ないが、エディターのホバーで読める）。
+- 画面 `.ts` の `useXxx()` の中の関数（`onSave` など）にも 1 行の `/** */` を付ける。
+
+### 16.3 書き方
+
+- 日本語で、**利用者（呼び出す側）が知りたいこと**を書く。コードを読めば分かる「何をしているか」の逐語訳ではなく、**何のために・いつ呼ぶか・境界（未入力・0 件・エラー時）でどうなるか**を書く。
+- 方針書の章を `（方針書 12.7）` のように添える。
+- タグは次を使う: `@param` `@returns` `@throws` `@example` `@remarks`（注意点） `@see` `@typeParam` `@defaultValue` `@deprecated` `@packageDocumentation`。
+- `@example` のコードは ```` ```ts ```` で囲み、**実際のコードと同じ書き方**にする（存在しない関数名を書かない）。
+- 別ファイルの宣言へのリンクは `{@link 名前}`。import していない宣言で解決できないときは `{@link shared/api/ApiError!ApiError | ApiError}` の形（モジュールのパス `!` 名前）にする。`.vue` のコメントではリンクを使わず `` `名前` `` と書く。
+- コメント行はファイル 300 行・関数 50 行の目安に数えない（目安はコードの行数）。
+
+```ts
+/**
+ * 顧客を検索する（一覧カード用の View の配列を返す）。
+ *
+ * 入力項目を通信用のパラメータに変換する。空文字・null の項目は条件に含めない（undefined にする）。
+ *
+ * @param cond - 検索画面の入力項目
+ * @returns 一覧カード用の View の配列（0 件なら空配列）
+ *
+ * @example
+ * ```ts
+ * const result = await searchCustomers(condition.value)
+ * if (!result.ok) return
+ * store.setListItems(result.data)
+ * ```
+ */
+export async function searchCustomers(cond: CustomerSearchInput): Promise<ApiResult<CustomerListItemView[]>> {
+```
+
+```vue
+<script setup lang="ts">
+/**
+ * 詳細の 1 項目（上に項目名、下に値）。表示だけの部分部品（方針書 6.5）。
+ */
+defineProps<{
+  /** 項目名 */
+  label: string
+  /** 値（整形済みの文字列） */
+  value?: string
+}>()
+</script>
+
+<template>
+  <!-- @slot 値の代わりに出す内容（省略時は value） -->
+  <slot>{{ value }}</slot>
+</template>
+```
+
+### 16.4 チェック
+
+- `npm run docs:check` が次を調べる。抜けがあると一覧を出して失敗する。
+  - `.ts`: TypeDoc の「ドキュメントがありません」警告（関数・引数・interface のプロパティ・定数・クラスのメンバーなど）。型推論で生まれた無名の型（`__type`。composable の戻り値オブジェクトなど）は対象外（`@returns` に書く）。
+  - `.vue`: コンポーネントの説明、props・emits・slots・v-model の説明。
+- PR の前に `npm run build` と `npm run docs:check` を通す。
+
