@@ -144,6 +144,37 @@ src/
              └─ /customer/:id   → 詳細
 ```
 
+### 3.1 画面遷移図
+
+番号はワイヤーフレームの画面番号。点線の矢印は画面遷移しない切り替え（モード切替・ボトムシート）。
+
+```mermaid
+flowchart LR
+  App["1. App<br>最初の画面"] -->|開始| Home["2. Home<br>メニュー"]
+  Home -->|顧客を選択| Search["3. 顧客検索"]
+  Search -->|検索| List["4. 顧客一覧<br>カード型"]
+  List -->|カードを押す| Detail["5. 顧客詳細<br>表示モード"]
+
+  Detail -.->|編集| Edit["7. 顧客詳細<br>編集モード<br>（同じ画面）"]
+  Edit -.->|保存・キャンセル| Detail
+  Detail -.->|その他| Sheet["6. その他メニュー<br>ボトムシート"]
+  Sheet -.->|閉じる・選択| Detail
+
+  Search -->|読み取りアイコン| Scan["8・9. 読み取り<br>バーコード／QR／文字／RFID"]
+  Scan -->|確定・キャンセル| Search
+  Scan -->|紐づけへ| Link["10. ○○IDに紐づけ"]
+  Link -->|読み取りに戻る| Scan
+  Link -->|登録・キャンセル<br>（呼び出し元へ）| Search
+
+  classDef common stroke:#1E5AA8,stroke-width:2px
+  classDef inplace stroke-dasharray:5 5
+  class Scan,Link common
+  class Edit,Sheet inplace
+```
+
+- 各画面のヘッダー「←」で 1 つ前の画面に戻る。一覧・詳細（表示モード）のフッター「ホーム」で Home に戻る（図では省略）。
+- 青枠の読み取り・紐づけは全業務共通の画面。業務の検索画面などから呼び出し、終わると呼び出し元に戻る。
+
 | パス | name | 画面 |
 | --- | --- | --- |
 | `/` | `start` | AppStartPage（App。最初の画面） |
