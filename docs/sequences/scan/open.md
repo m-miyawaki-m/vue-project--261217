@@ -7,7 +7,7 @@
 **関係する関数**
 - `useScanPage()`（`src/pages/scan/ScanPage.ts`）、`parseScanQuery()`（`src/shared/scan/useScan.ts`）
 - `useScanDevice(mode, addItem)` の `select`（`watch(mode, …, { immediate: true })`）（`src/pages/scan/useScanDevice.ts`）
-- `getDevice()`（`src/shared/scan/devices/getDevice.ts`。`VITE_SCAN_DEVICE` が `real` でなければ `mockDevice`）
+- `getDevice()`（`src/shared/scan/devices/getDevice.ts`。ブラウザでは `VITE_SCAN_DEVICE=real` でなければ `mockDevice`、Android アプリでは `VITE_SCAN_DEVICE=mock` でなければ設定どおりに実機を選ぶ）
 
 ```mermaid
 sequenceDiagram

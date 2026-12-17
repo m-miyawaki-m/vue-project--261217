@@ -8,6 +8,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - Vite 7 / Vue 3.5（`<script setup lang="ts">`）/ TypeScript 5.9 / vue-tsc
 - Vuetify **3.13 系に固定**（npm の latest は 4 系なので `vuetify@3` を明示）。アイコンは mdi
 - vue-router 4（hash 履歴）/ Pinia 3
+- Capacitor **8.7 系に固定**（`@capacitor/core`・`android`・`cli` のみ。公式プラグインは入れない）
 - ESLint・Prettier・Vitest は**まだ入れていない**（実装がそろった後に導入する予定）
 
 ## Common Commands
@@ -17,6 +18,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - ビルド（型チェック込み）: `npm run build`
 - 仕様書の生成: `npm run docs`（`docs/reference/html/index.html` をブラウザで開く。Markdown は `docs/reference/markdown/`、Vue 部品は `docs/reference/components.md`、useXxx・ストアの中の処理は `docs/reference/logic.md`）
 - TSDoc の抜けチェック: `npm run docs:check`
+- Android（Capacitor 8）: `npm run android:sync`（web ビルド→`cap sync android`）、`npm run android:apk`（＋ `./gradlew assembleDebug`）。JDK 21・Android SDK 36 が必要（README「Android ビルド」）
 
 ## Code Style
 - **REQUIRED**: 画面 `Xxx.vue` と同名の `Xxx.ts` に分け、ロジックは `useXxx()` に書く（方針書 5 章）
@@ -45,3 +47,4 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - `docs/sequences/` 画面ごとのイベントシーケンス図（Mermaid、1 イベント 1 ファイル。画面やイベントを変えたら直す）
 - `docs/reference/` 仕様書（`npm run docs` の生成物。コミットしない）
 - `scripts/` 仕様書の生成・チェック用スクリプト
+- `android/` Capacitor 8 の Android プロジェクト（コミットする）。自作プラグインは `android/app/src/main/java/jp/example/gyomuapp/externalreader/`（SDK ごとに `camera/`・`device/`）、メーカー SDK は `android/app/libs/`（方針書 12.8）
