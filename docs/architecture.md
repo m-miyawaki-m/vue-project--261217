@@ -11,11 +11,12 @@
 | スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
 | レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
-| フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる（4.6） |
+| フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
+| 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
-| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（11 章） |
+| 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
 
 ---
@@ -63,10 +64,16 @@ src/
 │  ├─ start/
 │  │  ├─ AppStartPage.vue       # App（最初の画面）
 │  │  └─ AppStartPage.ts
-│  └─ home/
-│     ├─ HomePage.vue           # Home（メニュー画面）
-│     ├─ HomePage.ts
-│     └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
+│  ├─ home/
+│  │  ├─ HomePage.vue           # Home（メニュー画面）
+│  │  ├─ HomePage.ts
+│  │  └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
+│  ├─ scan/
+│  │  ├─ ScanPage.vue           # 読み取り画面（全業務共通。12 章）
+│  │  └─ ScanPage.ts
+│  └─ link/
+│     ├─ LinkPage.vue           # 紐づけ画面（全業務共通。12.7）
+│     └─ LinkPage.ts
 ├─ features/                    # 業務単位
 │  └─ customer/                 # 例: 顧客業務
 │     ├─ routes.ts              # この業務の 3 ルート
@@ -80,7 +87,7 @@ src/
 │     │  ├─ CustomerListPage.vue
 │     │  ├─ CustomerListPage.ts
 │     │  └─ listFields.ts       # 一覧カードに出す項目の定義
-│     └─ detail/
+│     └─ detail/                # 表示／編集モードを切り替える詳細画面（11 章）
 │        ├─ CustomerDetailPage.vue
 │        └─ CustomerDetailPage.ts
 ├─ components/                  # 複数画面で使う部品（Vuetify の組み合わせのみ）
@@ -94,14 +101,25 @@ src/
 │  └─ CardList.ts
 ├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
 ├─ api/
-│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。11 章）
+│  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。13 章）
 │     ├─ customer.ts            # getCustomers / getCustomer 等
 │     └─ model.ts               # リクエスト／レスポンスの型
 └─ shared/
-   ├─ api/                      # 業務共通の通信ロジック（11 章）
+   ├─ api/                      # 業務共通の通信ロジック（13 章）
    │  ├─ ApiError.ts            # エラーの共通形
    │  ├─ callApi.ts             # 業務共通ロジック（ローディング・エラー通知・結果の型）
    │  └─ useApiStatus.ts        # 通信中フラグ・エラーメッセージの共有状態（Pinia）
+   ├─ scan/                     # 読み取りの共通処理（12 章）
+   │  ├─ types.ts               # ScanMode / ScanRequest / ScanResult
+   │  ├─ useScan.ts             # openScan()（呼び出し）・useScanResult()（結果の受け取り）
+   │  └─ engines/               # モード別の読み取り処理（今は仮実装）
+   │     ├─ barcodeEngine.ts
+   │     ├─ qrEngine.ts
+   │     ├─ ocrEngine.ts
+   │     └─ rfidEngine.ts
+   ├─ link/                     # 紐づけ（12.7）
+   │  ├─ types.ts               # LinkRequest / LinkHandler
+   │  └─ linkHandlers.ts        # 業務ごとの紐づけ処理の登録先
    ├─ rules.ts
    └─ types.ts
 
@@ -120,9 +138,42 @@ src/
 /                          → App（最初の画面: アプリ名・開始ボタン等）
  └─ /home                  → Home（メニュー画面）
      └─ /customer/search        → 検索
+         ├─ /scan?modes=…       → 読み取り（バーコード／QR／OCR／RFID。結果を検索条件へ返す）
+         │   └─ /link?kind=…    → 紐づけ（読み取った値を ○○ID に紐づけて登録）
          └─ /customer/list      → 一覧（カード）
              └─ /customer/:id   → 詳細
 ```
+
+### 3.1 画面遷移図
+
+番号はワイヤーフレームの画面番号。点線の矢印は画面遷移しない切り替え（モード切替・ボトムシート）。
+
+```mermaid
+flowchart LR
+  App["1. App<br>最初の画面"] -->|開始| Home["2. Home<br>メニュー"]
+  Home -->|顧客を選択| Search["3. 顧客検索"]
+  Search -->|検索| List["4. 顧客一覧<br>カード型"]
+  List -->|カードを押す| Detail["5. 顧客詳細<br>表示モード"]
+
+  Detail -.->|編集| Edit["7. 顧客詳細<br>編集モード<br>（同じ画面）"]
+  Edit -.->|保存・キャンセル| Detail
+  Detail -.->|その他| Sheet["6. その他メニュー<br>ボトムシート"]
+  Sheet -.->|閉じる・選択| Detail
+
+  Search -->|読み取りアイコン| Scan["8・9. 読み取り<br>バーコード／QR／文字／RFID"]
+  Scan -->|確定・キャンセル| Search
+  Scan -->|紐づけへ| Link["10. ○○IDに紐づけ"]
+  Link -->|読み取りに戻る| Scan
+  Link -->|登録・キャンセル<br>（呼び出し元へ）| Search
+
+  classDef common stroke:#1E5AA8,stroke-width:2px
+  classDef inplace stroke-dasharray:5 5
+  class Scan,Link common
+  class Edit,Sheet inplace
+```
+
+- 各画面のヘッダー「←」で 1 つ前の画面に戻る。一覧・詳細（表示モード）のフッター「ホーム」で Home に戻る（図では省略）。
+- 青枠の読み取り・紐づけは全業務共通の画面。業務の検索画面などから呼び出し、終わると呼び出し元に戻る。
 
 | パス | name | 画面 |
 | --- | --- | --- |
@@ -130,7 +181,9 @@ src/
 | `/home` | `home` | HomePage（メニュー） |
 | `/<業務>/search` | `<業務>-search` | 検索 |
 | `/<業務>/list` | `<業務>-list` | 一覧 |
-| `/<業務>/:id` | `<業務>-detail` | 詳細 |
+| `/<業務>/:id` | `<業務>-detail` | 詳細（表示モード／編集モードを同じ画面で切り替え） |
+| `/scan` | `scan` | 読み取り（全業務共通。パラメータはクエリで渡す。12 章） |
+| `/link` | `link` | 紐づけ（読み取った値を ○○ID に紐づけて登録。12.7） |
 
 - 画面コンポーネントは `() => import(...)` の遅延読み込み。
 - 遷移は必ず `name` 指定（`router.push({ name: 'customer-list' })`）。パス文字列の直書きはしない。
@@ -293,13 +346,20 @@ export function usePageLayout(props: PageLayoutProps) {
 
 フッターは画面ごとに中身が違うが、**部品は `PageFooter` 1 つ**を全画面で使う。画面の `.ts` が「フッター項目の定義配列」を作って `PageLayout` の `footerItems` に渡すだけにする。
 
+**見た目はアイコン主体・最大 5 個**
+
+- フッターは**アイコン＋小さなラベル（11px 程度）を均等幅で横に並べる**形に統一する。種類（nav / sheet / action）が違っても見た目は同じ形。
+- 並べるのは**最大 5 個**。6 個以上必要なときは、5 個目を `sheet`（「その他」）にして残りをボトムシートに入れる。
+- 画面の主な操作（検索、登録など）の `action` は `emphasis: true` でアイコンを強調色（primary）にし、1 画面に 1 つまでとする。
+- テキストだけの横長ボタンはフッターに置かない（確定ボタンなどが必要な場合は main 側に置く）。
+
 **フッター項目は 3 種類**（1 つのフッターに混在してよい）
 
-| kind | 見た目 | 押したとき | 例 |
-| --- | --- | --- | --- |
-| `nav` | アイコン＋小さなラベル | 指定の画面へ遷移 | ホーム、一覧へ |
-| `sheet` | アイコン＋小さなラベル | 下からメニュー（`v-bottom-sheet` + `v-list`）を表示し、選んだ項目で遷移または処理 | 「その他」メニュー |
-| `action` | ボタン（`BaseButton`） | 画面の関数を実行 | 検索、クリア、登録 |
+| kind | 押したとき | 例 |
+| --- | --- | --- |
+| `nav` | 指定の画面へ遷移 | ホーム、一覧へ |
+| `sheet` | 下からメニュー（`v-bottom-sheet` + `v-list`）を表示し、選んだ項目で遷移または処理 | 「その他」メニュー |
+| `action` | 画面の関数を実行 | 検索、クリア、登録 |
 
 ```ts
 // src/layouts/PageFooter.ts（型の部分）
@@ -318,18 +378,21 @@ export type FooterItem =
   | { kind: 'sheet'; icon: string; label: string; title?: string; entries: FooterSheetEntry[] }
   | {
       kind: 'action'
+      icon: string
       label: string
-      icon?: string
-      buttonKind?: 'primary' | 'secondary' | 'danger'   // BaseButton の kind
+      emphasis?: boolean        // 主な操作。アイコンを primary 色にする（1 画面 1 つまで）
       disabled?: boolean
       loading?: boolean
       onClick: () => void
     }
+
+export const FOOTER_MAX_ITEMS = 5
 ```
 
 **描画のルール（PageFooter 内部）**
 
-- `v-footer app` の中に左から順に並べる。`nav` / `sheet` はアイコンボタン（`BaseIconButton` の縦並び表示）、`action` は残りの幅を分け合う `BaseButton`。
+- `v-footer app` の中に、全項目を**均等幅**で左から順に並べる。各項目は `BaseIconButton` の縦並び表示（アイコン 24px ＋ ラベル）で、タップ領域は 48px 以上。
+- 項目が 5 個を超えて渡されたら、開発時は console に警告を出し、6 個目以降は表示しない（定義側で「その他」にまとめる）。
 - `sheet` を押すと `v-bottom-sheet` を開き、`entries` を `v-list` で表示する。項目を選んだらシートを閉じてから遷移／処理する。
 - 遷移・シートの開閉などのロジックは `PageFooter.ts` の `usePageFooter(props)` に置く。
 - 項目が空ならフッター自体を出さない（`main` の余白も自動で消える）。
@@ -342,8 +405,8 @@ export type FooterItem =
 // src/features/customer/search/CustomerSearchPage.ts（抜粋）
 const footerItems = computed<FooterItem[]>(() => [
   { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
-  { kind: 'action', label: 'クリア', buttonKind: 'secondary', onClick: onClear },
-  { kind: 'action', label: '検索', icon: 'mdi-magnify', loading: loading.value, onClick: onSearch },
+  { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
+  { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
 ])
 ```
 
@@ -352,14 +415,16 @@ const footerItems = computed<FooterItem[]>(() => [
 const footerItems = computed<FooterItem[]>(() => [
   { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
   { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
+  { kind: 'action', icon: 'mdi-pencil', label: '編集', emphasis: true, onClick: onEdit },   // その場で編集モードへ（11 章）
+  { kind: 'action', icon: 'mdi-phone', label: '電話', onClick: onCall },
   {
     kind: 'sheet',
     icon: 'mdi-dots-horizontal',
     label: 'その他',
     title: '操作を選択',
     entries: [
-      { icon: 'mdi-pencil', label: '編集', onClick: onEdit },
-      { icon: 'mdi-phone', label: '電話をかける', onClick: onCall },
+      { icon: 'mdi-map-marker', label: '地図で見る', onClick: onShowMap },
+      { icon: 'mdi-history', label: '来店履歴を見る', onClick: onShowHistory },
     ],
   },
 ])
@@ -439,6 +504,7 @@ export function useXxxPage(props?: Props) {
 
 /** 画面用入力インターフェース: 顧客検索画面の入力項目 */
 export interface CustomerSearchInput {
+  code: string               // 顧客コード（読み取り画面から入力できる）
   name: string
   kana: string
   area: string | null
@@ -446,6 +512,7 @@ export interface CustomerSearchInput {
 }
 
 export const createCustomerSearchInput = (): CustomerSearchInput => ({
+  code: '',
   name: '',
   kana: '',
   area: null,
@@ -470,6 +537,11 @@ export interface CustomerDetailView {
   readonly address: string
   readonly phone: string
   readonly statusLabel: string // 区分コードではなく表示名（例: '取引中'）
+  // 以下は編集モードで入力欄の初期値に使う値（11 章）
+  readonly statusCode: string | null
+  readonly nextVisitDateRaw: string   // 'YYYY-MM-DD'、未設定は ''
+  readonly memo: string
+  readonly notify: boolean
 }
 ```
 
@@ -639,10 +711,13 @@ const model = defineModel<T | null>()
 | --- | --- | --- |
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action） |
+| 検索 | `v-form` + `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
-| 詳細 | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、その他（sheet） |
+| 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
+| 詳細（編集モード） | 変更できる項目だけ `Base〜` の入力欄に切り替え。11 章 | `PageFooter`: キャンセル・元に戻す・保存（action、保存を強調） |
+| 読み取り | モード切替（`BaseButtonToggle`）、読み取り結果の一覧（`v-list`、読み取るたびに追加）。12 章 | `PageFooter`: キャンセル・読み取り（強調、RFID は開始／停止）・確定 または 紐づけへ（action） |
+| 紐づけ | ○○ID の入力（`BaseTextField`＋読み取りアイコン）、確認結果、紐づける値の一覧。12.7 | `PageFooter`: キャンセル・読み取りに戻る・登録（強調） |
 | 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
@@ -660,12 +735,14 @@ import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import BaseTextField from '@/components/base/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
-const { form, condition, areas, rules, onSearch, loading, footerItems } = useCustomerSearchPage()
+const { form, condition, areas, rules, onSearch, onScanCode, loading, footerItems } = useCustomerSearchPage()
 </script>
 
 <template>
   <PageLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
+      <BaseTextField v-model="condition.code" label="顧客コード"
+        append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
       <BaseTextField v-model="condition.name" label="氏名" :rules="[rules.maxLength(50)]" />
       <BaseTextField v-model="condition.kana" label="カナ" />
       <BaseSelect v-model="condition.area" label="地域" :options="areas" clearable />
@@ -711,8 +788,8 @@ export function useCustomerSearchPage() {
   // フッター項目（onClear / onSearch を参照するので関数の後に置く）
   const footerItems = computed<FooterItem[]>(() => [
     homeItem,
-    { kind: 'action', label: 'クリア', buttonKind: 'secondary', onClick: onClear },
-    { kind: 'action', label: '検索', icon: 'mdi-magnify', loading: loading.value, onClick: onSearch },
+    { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
+    { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
   ])
 
   // 6. return
@@ -720,7 +797,7 @@ export function useCustomerSearchPage() {
 }
 ```
 
-一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、通信は 11 章を参照。
+一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、詳細は 11 章、読み取りは 12 章、通信は 13 章を参照。
 
 ---
 
@@ -830,16 +907,367 @@ export function useCustomerListPage() {
 
 `CardList.vue` は汎用部品なので `<script setup lang="ts" generic="T">` で型引数を受け、ロジック（項目の振り分け、値の整形）は `CardList.ts` の `useCardList(props)` に置く。
 
-## 11. 通信（業務共通ロジック＋通信用メソッド）
+## 11. 詳細画面（表示モード／編集モード）
 
-### 11.1 方針
+詳細画面は **1 画面で「表示モード」と「編集モード」を切り替える**。フッターの「編集」を押すと、画面遷移せずにその場で入力できる状態になる。入力項目がない業務では表示モードだけを使う。
+
+| モード | main | フッター | 使う型 |
+| --- | --- | --- | --- |
+| 表示 | 全項目を「項目名: 値」で表示（`v-card` + `v-list`） | ホーム・一覧・編集（強調）・その他 | `XxxDetailView` |
+| 編集 | 変更しない項目はそのまま表示、変更できる項目だけ入力欄（`v-form` + `Base〜`）に切り替わる | キャンセル・元に戻す・保存（強調） | `XxxDetailView` ＋ `XxxDetailInput` |
+
+- ルートは `customer-detail` の 1 つだけ。モードは画面 `.ts` の `mode: 'view' | 'edit'` で持つ（URL には出さない）。
+- ヘッダーのタイトルは編集モードで「顧客詳細（編集中）」に変える。
+
+### 11.1 画面構成
+
+```
+表示モード                          編集モード
+┌ ← 顧客詳細 ──────────┐          ┌ ← 顧客詳細（編集中）─┐
+│ 氏名 / カナ / 顧客ID     │          │ 氏名 / カナ / 顧客ID     │ ← そのまま表示
+│ 状態       取引中        │  編集→   │ 状態      [取引中   ▾]  │
+│ 次回訪問日 2026/12/20    │          │ 次回訪問日 [2026/12/20]  │ ← 入力欄に切替
+│ 対応メモ   ……           │  ←保存   │ 対応メモ  [……       ]  │
+│ 通知       しない        │  ←取消   │ 通知      [  ○ ]       │
+├ ホーム 一覧 編集 その他 ┤          ├ キャンセル 元に戻す 保存 ┤
+└─────────────────┘          └─────────────────┘
+```
+
+- 編集モード中は他の画面へ移るフッター項目（ホーム・一覧など）を出さない。
+- 変更できる項目の並び順は表示モードと同じにし、切り替えても位置が動かないようにする。
+
+| フッター項目（編集モード） | 動き |
+| --- | --- |
+| キャンセル | 入力を捨てて表示モードに戻る。変更があれば確認ダイアログを出す |
+| 元に戻す | 入力を編集開始時の値に戻す（編集モードのまま）。変更がないときは無効 |
+| 保存（強調） | 入力チェック → 保存 → 表示モードに戻る。変更がないときは無効 |
+
+### 11.2 保存・キャンセルと離脱のルール
+
+- **編集開始**: 「編集」を押した時点の View から Input を作り（`createCustomerDetailInput(view)`）、編集開始時の値として控えておく。
+- **保存**: `v-form` の `validate()` → 業務 API（`updateCustomer`、`callApi` 経由）→ 成功したら `BaseSnackbar` で「保存しました」を出し、ストアの詳細（View）を更新して**表示モードに戻る**。失敗時は `callApi` がエラーを通知し、入力を残して編集モードのまま。
+- **キャンセル**: 変更がなければすぐ表示モードへ。変更があれば `BaseConfirmDialog`「変更を破棄しますか？」で確認し、破棄なら表示モードへ。
+- **変更の検知**: 編集開始時の Input と現在の Input を比べて `isDirty` を `computed` で持つ。変更がないときは「保存」「元に戻す」を `disabled` にする。
+- **離脱の確認**: 編集モードで変更があるまま、ヘッダーの戻る・端末の戻るで画面を離れようとしたら、同じ確認ダイアログを出す（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。
+- 保存中はフッターの「保存」を `loading` にし、二重送信を防ぐ。
+
+### 11.3 画面 .ts の雛形
+
+```ts
+// src/features/customer/detail/CustomerDetailPage.ts（抜粋）
+import { computed, ref, onMounted } from 'vue'
+import type { VForm } from 'vuetify/components'
+import type { FooterItem } from '@/layouts/PageFooter'
+import { homeItem } from '@/layouts/footerPresets'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import { useConfirm } from '@/composables/useConfirm'
+import { useCustomerStore } from '../store'
+import { createCustomerDetailInput, type CustomerDetailInput } from '../types'
+
+export function useCustomerDetailPage(props: { id: string }) {
+  const store = useCustomerStore()
+  const confirm = useConfirm()                      // BaseConfirmDialog を開いて結果を返す
+
+  const mode = ref<'view' | 'edit'>('view')
+  const form = ref<VForm>()
+  const input = ref<CustomerDetailInput>()          // 編集中の値
+  const original = ref<CustomerDetailInput>()       // 編集開始時の値（元に戻す・変更検知用）
+  const saving = ref(false)
+
+  const view = computed(() => store.detail)        // 表示用（CustomerDetailView）
+  const isEditing = computed(() => mode.value === 'edit')
+  const isDirty = computed(() => isEditing.value && JSON.stringify(input.value) !== JSON.stringify(original.value))
+  const title = computed(() => (isEditing.value ? '顧客詳細（編集中）' : '顧客詳細'))
+
+  function onEdit() {
+    if (!store.detail) return
+    original.value = createCustomerDetailInput(store.detail)
+    input.value = createCustomerDetailInput(store.detail)
+    mode.value = 'edit'
+  }
+
+  function onRevert() {
+    input.value = structuredClone(original.value)
+  }
+
+  async function onCancel() {
+    if (isDirty.value && !(await confirm('変更を破棄しますか？'))) return
+    mode.value = 'view'
+  }
+
+  async function onSave() {
+    const { valid } = (await form.value?.validate()) ?? { valid: false }
+    if (!valid || !input.value) return
+    saving.value = true
+    const ok = await store.save(props.id, input.value)   // 成功時は store.detail が更新され、通知も出る
+    saving.value = false
+    if (ok) mode.value = 'view'                           // 失敗時は入力を残して編集モードのまま
+  }
+
+  useLeaveGuard(isDirty)                              // 編集中に変更ありで画面を離れるときに確認
+
+  const footerItems = computed<FooterItem[]>(() =>
+    isEditing.value
+      ? [
+          { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: onCancel },
+          { kind: 'action', icon: 'mdi-undo', label: '元に戻す', disabled: !isDirty.value, onClick: onRevert },
+          { kind: 'action', icon: 'mdi-content-save', label: '保存', emphasis: true,
+            disabled: !isDirty.value, loading: saving.value, onClick: onSave },
+        ]
+      : [
+          homeItem,
+          { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
+          { kind: 'action', icon: 'mdi-pencil', label: '編集', emphasis: true, onClick: onEdit },
+          { kind: 'sheet', icon: 'mdi-dots-horizontal', label: 'その他', entries: [/* 電話・地図など */] },
+        ],
+  )
+
+  onMounted(() => store.loadDetail(props.id))
+
+  return { form, view, input, isEditing, title, footerItems }
+}
+```
+
+`.vue` 側は `isEditing` で項目ごとに表示と入力欄を出し分ける（`<template v-if="isEditing">` に `BaseSelect` など、`v-else` に値の表示）。
+
+```ts
+// src/features/customer/types.ts（追加分）
+
+/** 画面用入力インターフェース: 顧客詳細の編集モードの入力項目 */
+export interface CustomerDetailInput {
+  status: string | null
+  nextVisitDate: string      // 'YYYY-MM-DD'、未入力は ''
+  memo: string
+  notify: boolean
+}
+
+export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDetailInput => ({
+  status: view.statusCode,
+  nextVisitDate: view.nextVisitDateRaw,
+  memo: view.memo,
+  notify: view.notify,
+})
+```
+
+- 入力部の初期値に使う値（区分コードや整形前の日付）は、`XxxDetailView` に表示用とは別の項目として持たせる（例: 表示用 `statusLabel` と入力用 `statusCode`）。
+
+---
+
+## 12. 読み取り画面（バーコード／QR／OCR／RFID）と紐づけ画面
+
+### 12.1 方針
+
+- **画面は 1 つ**（`pages/scan/ScanPage`、ルート `scan`）。バーコード・QR・OCR を別画面にはしない。ヘッダー／フッター・結果の一覧・結果の返し方が共通で、違うのは「読み取り処理」だけのため。
+- **画面にカメラのプレビューは置かない**。フッターの「読み取り」を押すと読み取りを 1 回行い、読み取れたら**結果が画面の一覧に 1 件追加**される。
+- **呼び出し元がパラメータで動きを決める**: 使えるモード（1 つ〜3 つ）、最初のモード、複数件を読むか（`multiple`）、結果を入れる先（`target`）、タイトル。
+- **読み取り処理はモード別の `.ts`**（`shared/scan/engines/`）に分け、同じインターフェース `ScanEngine` で扱う。画面はモードに応じてエンジンを差し替えるだけ。
+- 今は画面レイアウトが目的なので、エンジンは**仮実装**（少し待ってサンプル値を返す）。実機での読み取りは Capacitor 化のときに差し替える（12.5）。
+
+### 12.2 呼び出し方と結果の受け取り
+
+```ts
+// src/shared/scan/types.ts
+export type ScanMode = 'barcode' | 'qr' | 'ocr' | 'rfid'
+
+export interface ScanRequest {
+  modes: ScanMode[]          // 使えるモード。1 つならモード切替を出さない
+  initialMode?: ScanMode     // 省略時は modes[0]
+  multiple?: boolean         // true: 読み取るたびに一覧へ追加 / false（既定）: 1 件だけ保持し、読み直すと置き換え
+  target: string             // 結果の受け取り先を識別するキー（例: 'customer-search.code'）
+  title?: string             // ヘッダーのタイトル（省略時「読み取り」）
+  link?: LinkRequest         // 指定すると「確定」が「紐づけへ」になり、紐づけ画面へ進む（12.7）
+}
+
+/** 読み取り 1 件 */
+export interface ScanItem {
+  mode: ScanMode
+  value: string              // 読み取った文字列（OCR は認識したテキスト）
+  format?: string            // バーコードの種類（EAN-13、CODE128 など）
+}
+
+/** 呼び出し元へ返す結果 */
+export interface ScanResult {
+  target: string
+  items: ScanItem[]          // multiple: false なら 1 件
+}
+```
+
+- **呼び出し**: `openScan(request)` が `router.push({ name: 'scan', query: { modes: 'barcode,qr', target, title } })` を行う。パラメータはクエリで渡す（再読み込みしても復元できる）。
+- **結果の返し方**: 読み取り画面で「確定」を押すと、結果を `useScanStore`（Pinia）に置いて `router.back()` で呼び出し元に戻る。
+- **受け取り**: 呼び出し元の画面 `.ts` は `useScanResult(target, (result) => { ... })` を書いておく。画面に戻ったときにストアに自分宛て（`target` が一致）の結果があれば受け取り、ストアからは消す（1 回だけ受け取る）。
+- キャンセル時は結果を置かずに戻るだけ。
+
+```ts
+// 呼び出し元: src/features/customer/search/CustomerSearchPage.ts（抜粋）
+import { openScan, useScanResult } from '@/shared/scan/useScan'
+
+const SCAN_TARGET = 'customer-search.code'
+
+function onScanCode() {
+  openScan({ modes: ['barcode', 'qr', 'ocr'], target: SCAN_TARGET, title: '顧客コードの読み取り' })
+}
+
+useScanResult(SCAN_TARGET, (result) => {
+  condition.value.code = result.items[0]?.value ?? ''   // 検索条件（画面用入力インターフェース）に入れる
+})
+```
+
+```vue
+<!-- 呼び出し元の .vue: 入力欄の右端に読み取りアイコンを付ける -->
+<BaseTextField v-model="condition.code" label="顧客コード"
+  append-inner-icon="mdi-barcode-scan" @click:append-inner="onScanCode" />
+```
+
+- 検索画面では「入力欄の右端の読み取りアイコン」から呼ぶのを基本にする（どの項目に入るかが明確なため）。
+- 1 項目だけ読み取りたい場合は `modes: ['barcode']` のように 1 つだけ渡す。
+
+### 12.3 読み取り画面の構成
+
+```
+┌ header: ← 顧客コードの読み取り ───┐
+│ [バーコード][ QR ][ 文字 ]   ← BaseButtonToggle（modes が 1 つなら出さない）
+│ 読み取り結果 3 件                   │
+│ ┌────────────────────┐ │
+│ │ 4901234567894   EAN-13      🗑 │ │ ← 読み取るたびに 1 件追加（新しいものが上）
+│ │ 4987654321098   EAN-13      🗑 │ │    🗑 でその 1 件を削除
+│ │ ABC-12345        文字（OCR）  🗑 │ │
+│ └────────────────────┘ │
+│ （0 件のとき）「読み取り」を押してください │
+├ footer: キャンセル  読み取り  確定 ──┤
+└──────────────────────────┘
+```
+
+| フッター項目 | 動き |
+| --- | --- |
+| キャンセル | 結果を返さずに呼び出し元へ戻る |
+| 読み取り（強調） | 選んでいるモードで 1 回読み取る。読み取れたら結果の一覧に追加（`multiple: false` なら置き換え）。読み取り中は `loading` |
+| 確定 | 一覧の結果を呼び出し元に返して戻る。0 件のときは無効 |
+
+- 画面にカメラのプレビュー枠は置かない。カメラが必要なモードでは、「読み取り」を押している間だけ端末側（プラグイン）の読み取り画面が開き、読み取れたら自動で閉じてこの画面に戻る。
+- 結果の一覧は `v-list`（値・種類・削除アイコン）。OCR の結果は誤認識があるので、行を押すと `BaseTextField` で手直しできる。
+- 同じ値を続けて読んだ場合は追加しない（重複は 1 件にまとめる）。
+
+### 12.4 読み取り処理（エンジン）の分け方
+
+```ts
+// src/shared/scan/engines/types.ts
+import type { ScanItem } from '../types'
+
+export interface ScanEngine {
+  /** 1 回読み取る。読み取れなかった・中止したときは null（バーコード／QR／OCR） */
+  scan?(): Promise<ScanItem | null>
+  /** 連続読み取りを始める。読み取るたびに onItem を呼ぶ（RFID） */
+  start?(onItem: (item: ScanItem) => void): Promise<void>
+  /** 連続読み取りを止める（RFID） */
+  stop?(): Promise<void>
+}
+```
+
+- `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` / `rfidEngine.ts` がそれぞれ `ScanEngine` を実装する。`ScanPage.ts` はモードに対応するエンジンの `scan()` を呼んで、結果を一覧に足すだけ（モード別の分岐を画面に書かない）。
+- **今は仮実装**: `scan()` は 0.8 秒待ってサンプル値（例: `4901234567894`）を返す。
+
+### 12.5 実機対応の候補（Capacitor 化のとき）
+
+| モード | 候補 | 備考 |
+| --- | --- | --- |
+| バーコード／QR | `@capacitor-mlkit/barcode-scanning`（ML Kit） | 1 つのプラグインで両方に対応。ブラウザ確認用には `@zxing/browser` |
+| OCR | `@pantrist/capacitor-plugin-ml-kit-text-recognition` または `@capacitor-community/image-to-text` | ブラウザ確認用には `tesseract.js`（日本語は精度・速度に注意） |
+| RFID | 使う RFID リーダー（ハンディ端末・外付けリーダー）のメーカー SDK を、自作の Capacitor プラグインで包む | 機種が決まるまでは仮実装のみ。ブラウザでは動かない |
+
+- どれを使うかは Capacitor 化のときに実機で試して決める（未決事項）。エンジンの中だけを差し替え、画面と呼び出し方は変えない。
+
+### 12.6 RFID モード
+
+RFID も**同じ読み取り画面のモードの 1 つ**として扱う（別画面にしない）。違いは「1 回ずつ」ではなく「連続で読む」ことだけ。
+
+| 項目 | バーコード／QR／OCR | RFID |
+| --- | --- | --- |
+| フッターの「読み取り」 | 押すたびに 1 回読む | 押すと読み取り開始、もう一度押すと停止（ボタンの表示が「停止」に変わる） |
+| 結果の一覧 | 1 件ずつ追加 | 読み取り中は読めたタグが次々に追加される。**同じタグは 1 件にまとめる** |
+| 件数表示 | 「読み取り結果 n 件」 | 読み取り中は「読み取り中… n 件」と件数を大きく表示 |
+| 画面を離れるとき | — | 読み取り中なら必ず停止してから戻る |
+
+- `multiple` は RFID では常に `true` として扱う。
+- **出力（読み取り距離）の設定は任意**: 必要な業務だけ、フッターの「その他」（sheet）から 強／中／弱 を選べるようにする（`ScanRequest` に `rfidPower?: 'high' | 'middle' | 'low'` で初期値を渡せる）。
+
+### 12.7 紐づけ画面（読み取った値を ○○ID に紐づける）
+
+読み取ったタグやコードを、業務の ID（顧客ID・資産ID など、**○○ の部分は業務ごとに変わる**）に紐づけて登録する画面。読み取り画面と同じく**全業務共通の 1 画面**（`pages/link/LinkPage`、ルート `link`）にし、業務ごとの違いはパラメータと「紐づけ処理の登録」で吸収する。
+
+**流れ**
+
+```
+呼び出し元 ──openScan({ ..., link: { kind: 'customer' } })──▶ 読み取り画面
+  読み取り画面: 読み取り → 一覧に追加 → フッター「紐づけへ」
+                                         ▼
+  紐づけ画面: ○○ID を入力（または読み取り）→ 確認 → 「登録」
+                                         ▼
+  登録成功: 「紐づけました」を通知し、読み取り画面を開いた画面まで戻る
+```
+
+**画面構成**
+
+```
+┌ header: ← 顧客IDに紐づけ ─────────┐
+│ 顧客ID [C-000001        ][読取] │ ← BaseTextField。右端アイコンで ID も読み取れる
+│ 山田 太郎（確認済み）              │ ← 入力した ID の確認結果（存在しなければエラー表示）
+│ 紐づける値 3 件                    │
+│  E200 3411 B802 …   RFID     🗑 │ ← 読み取り画面から引き継いだ一覧（削除できる）
+│  …                                 │
+├ footer: キャンセル  読み取りに戻る  登録 ┤
+└──────────────────────────┘
+```
+
+| フッター項目 | 動き |
+| --- | --- |
+| キャンセル | 登録せずに、読み取り画面を開いた画面まで戻る（確認ダイアログあり） |
+| 読み取りに戻る | 読み取り画面に戻って追加で読む（一覧は引き継ぐ） |
+| 登録（強調） | ID が確認済みで、値が 1 件以上のときだけ押せる。登録 → 通知 → 呼び出し元まで戻る |
+
+**パラメータと業務ごとの処理**
+
+```ts
+// src/shared/link/types.ts
+export interface LinkRequest {
+  kind: string               // 業務の種類。linkHandlers に登録したキー（例: 'customer', 'asset'）
+  idValue?: string           // ○○ID が分かっていれば最初から入れておく
+}
+
+/** 業務ごとに 1 つ登録する紐づけ処理 */
+export interface LinkHandler {
+  idLabel: string                                    // 画面に出す ID の名前（例: '顧客ID'）→ タイトル「顧客IDに紐づけ」
+  verify(id: string): Promise<ApiResult<string>>     // ID の確認。成功なら表示名（例: '山田 太郎'）
+  save(id: string, items: ScanItem[]): Promise<ApiResult<void>>  // 紐づけの登録（業務 API 経由）
+}
+```
+
+```ts
+// src/features/customer/link.ts（業務側で登録する）
+import { registerLinkHandler } from '@/shared/link/linkHandlers'
+import { verifyCustomerId, linkCustomerTags } from './api'
+
+registerLinkHandler('customer', {
+  idLabel: '顧客ID',
+  verify: verifyCustomerId,
+  save: linkCustomerTags,
+})
+```
+
+- 紐づけ画面は `kind` から登録済みの `LinkHandler` を取り出して使うだけで、業務ごとの分岐を書かない。業務を増やすときは `features/<業務>/link.ts` を足すだけ。
+- 読み取り画面から紐づけ画面への値の受け渡しは、読み取り結果と同じ `useScanStore`（Pinia）を使う。
+
+---
+
+## 13. 通信（業務共通ロジック＋通信用メソッド）
+
+### 13.1 方針
 
 - 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
 - 通信用メソッドの呼び出しは、**業務共通の通信ロジック `callApi()`** で包む。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
 - 通信用メソッドは将来 orval で自動生成するクライアントに置き換える前提。**このプロジェクトではまだ orval を導入せず**、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
 - 画面 `.ts` とストアは通信用メソッドを import しない。
 
-### 11.2 呼び出しの層
+### 13.2 呼び出しの層
 
 ```
 画面 .ts（useXxxPage）
@@ -860,7 +1288,7 @@ export function useCustomerListPage() {
 | 業務 API | `callApi`、通信用メソッド、通信用の型、`types.ts` |
 | `callApi` | 通信用メソッドには依存しない（全業務共通） |
 
-### 11.3 通信用メソッド（仮実装）
+### 13.3 通信用メソッド（仮実装）
 
 orval の生成物と差し替えやすいよう、名前と形を揃えておく。
 
@@ -887,7 +1315,7 @@ export async function getCustomers(params: GetCustomersParams) {
 }
 ```
 
-### 11.4 callApi（業務共通の通信ロジック）
+### 13.4 callApi（業務共通の通信ロジック）
 
 業務 API から通信用メソッドを呼ぶときの共通入口。
 
@@ -926,7 +1354,7 @@ export async function callApi<T>(
 }
 ```
 
-### 11.5 業務 API（features/<業務>/api.ts）
+### 13.5 業務 API（features/<業務>/api.ts）
 
 ```ts
 // src/features/customer/api.ts
@@ -963,7 +1391,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 - 画面の型（`XxxInput` / `XxxView`、`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信側が orval 生成物に変わっても、画面側を直さずに済むようにするため（5.3）。
 
-### 11.6 将来 orval を導入するとき
+### 13.6 将来 orval を導入するとき
 
 - `api/client/` を orval の生成物に置き換える（関数名・戻り値の形を揃えてあるので、業務 API の import 先を変える程度で済む想定）。
 - 実際の `fetch`（ベース URL、共通ヘッダー、タイムアウト）は orval の mutator として共通化する。
@@ -971,15 +1399,15 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 ---
 
-## 12. 開発ルール（その他）
+## 14. 開発ルール（その他）
 
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
-- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（11.3）。
+- 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（13.3）。
 - 画面 `.ts` の単体テストは Vitest（必要になった時点で導入）。
 
 ---
 
-## 13. 決定事項と未決事項
+## 15. 決定事項と未決事項
 
 決定（2026-12-17 確認）:
 
@@ -988,7 +1416,11 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 一覧はカード型。表示項目は任意に指定でき、カード押下で詳細へ遷移する。
 - 画面に置く UI 部品（ボタン・トグル・プルダウン等）は Vuetify 部品をラップした `Base〜` コンポーネントを使う。
 - 画面の入力項目は画面用入力インターフェース（`XxxInput`）、表示データは画面表示用データインターフェース（`XxxView`）を使う。
+- 詳細画面は 1 画面で表示モード／編集モードを切り替える（画面遷移しない）。フッターの「編集」で編集モードになり、フッターがキャンセル・元に戻す・保存に変わる。保存成功・キャンセルで表示モードに戻る。
+- バーコード・QR・OCR・RFID の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。RFID は押して開始／停止の連続読み取りで、重複はまとめ、出力設定は任意。読み取り処理はモード別の `.ts`（当面は仮実装）。
+- 読み取った値を ○○ID（業務ごとに変わる）に紐づける共通の紐づけ画面を置く。読み取り画面から「紐づけへ」で進み、業務ごとの ID 確認・登録処理は `LinkHandler` として登録する。
 - フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
+- フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
 - 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
@@ -997,3 +1429,4 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 1. 実 API の認証方式。
 2. orval を導入する時期と、OpenAPI 定義の置き場所。
+3. 読み取りの実機用プラグイン（12.5 の候補から、Capacitor 化のときに実機で選ぶ）。RFID はリーダーの機種。
