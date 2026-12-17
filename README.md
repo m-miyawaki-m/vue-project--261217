@@ -4,6 +4,8 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ。
 
 設計方針: [docs/architecture.md](docs/architecture.md)
 
+新しい画面の作り方: [docs/guides/new-screen.md](docs/guides/new-screen.md)
+
 ## 動かし方
 
 Node.js 22 以上。

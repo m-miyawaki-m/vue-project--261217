@@ -27,7 +27,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - コード中のコメントとコミットメッセージの本文は日本語（方針書・既存コミットに合わせる）。コミットの種別は Conventional Commits（`feat:` `fix:` `docs:` など）
 
 ## Workflow
-1. 既存コードと方針書を読んでから変更する
+1. 既存コードと方針書を読んでから変更する。**新しい画面を作るときは [docs/guides/new-screen.md](docs/guides/new-screen.md)（手引き・雛形・チェックリスト）に従う**（`/new-screen <説明>` でも作れる）
 2. `npm run build`（vue-tsc + vite build）と `npm run docs:check`（TSDoc の抜けチェック）が通ってからコミットする
 3. 1 PR = 1 機能。作業ブランチから PR を作る
 4. **マージに人の承認は不要**: ビルドが通り、自分でレビュー（`/review`）して問題がなければ、PR を作った Claude がそのままマージしてよい（.claude/rules/git-workflow.md）
@@ -39,6 +39,7 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - `src/features/<業務>/` 業務単位（types / api / store / link / routes / 画面）
 - `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify、rules）
 - `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
+- `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方）
 - `docs/plans/` 実装計画（`/plan` の出力先）
 - `docs/reference/` 仕様書（`npm run docs` の生成物。コミットしない）
 - `scripts/` 仕様書の生成・チェック用スクリプト
