@@ -9,7 +9,7 @@
 
 | ケース | 例 | 作るもの | 登録する場所 |
 | --- | --- | --- | --- |
-| **A. 新しい業務を追加する** | メニューの「受注」を実装する | `features/<業務>/` 一式（types / api / store / routes / index / 画面）と `api/client/<業務>.ts` | `features/index.ts`・`router/routes.ts`・`features/home/menuItems.ts` に 1 行ずつ |
+| **A. 新しい業務を追加する** | メニューの「受注」を実装する | `features/<業務>/` 一式（types / api / store / routes / index / 画面）と `api/client/<業務>.ts` | `features/index.ts`・`router/routes.ts` に 1 行ずつと、メニュー（`features/home/pages/index.vue`）にボタン 1 つ |
 | **B. 既存の業務に画面を足す** | 顧客に「来店履歴」画面を足す | `pages/<画面>/index.vue`＋`composables/useXxxPage.ts` と、必要な型・API・ストア項目 | その業務の `routes.ts` に 1 ルート |
 | （C. 業務に属さない共通画面） | 設定画面など | `features/<画面>/`（`pages/index.vue`＋`composables/useXxxPage.ts`＋`routes.ts`） | `router/routes.ts` に 1 行（3.1） |
 
@@ -106,9 +106,11 @@ export const routes: RouteRecordRaw[] = [
 ]
 ```
 
-```ts
-// src/features/home/menuItems.ts … メニュー（仮の行があれば to を足すだけ）
-{ icon: 'mdi-cart-outline', title: '受注', subtitle: '検索・一覧・詳細', to: { name: 'order-search' } },
+```vue
+<!-- src/features/home/pages/index.vue … メニュー（アコーディオンのグループに遷移だけのボタンを足す。べた書き） -->
+<BaseAccordionPanel value="order" title="受注">
+  <BaseButton block prepend-icon="mdi-cart-outline" class="mb-2" :to="{ name: 'order-search' }">受注検索</BaseButton>
+</BaseAccordionPanel>
 ```
 
 ### 2.3 ルートの meta の決まり
@@ -1089,7 +1091,7 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 - [ ] 通信は業務 API 経由（画面から `api/client/` や `callApi` を直接呼んでいない）。画面で通信用の型（`XxxDto`）を import していない
 - [ ] ストアに通信・変換・入力チェックがない。新しい state を足したら `reset()` にも足した
 - [ ] 別の `features/` を import していない
-- [ ] ルートに `meta.feature`（業務内で同じ値）・`title`・`parent` がある。ケース A は `features/index.ts`・`router/routes.ts`・`menuItems.ts` に登録した
+- [ ] ルートに `meta.feature`（業務内で同じ値）・`title`・`parent` がある。ケース A は `features/index.ts`・`router/routes.ts` に登録し、メニューにボタンを足した
 - [ ] 関数 50 行・ファイル 300 行の目安を超えていない（コメント行は数えない）
 
 **コマンド**
