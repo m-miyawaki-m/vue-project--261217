@@ -100,9 +100,8 @@ src/
 │  │  ├─ composables/useAppStartPage.ts
 │  │  └─ routes.ts
 │  ├─ home/                     # Home（メニュー画面）
-│  │  ├─ pages/index.vue
-│  │  ├─ composables/useHomePage.ts
-│  │  ├─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
+│  │  ├─ pages/index.vue        # アコーディオン＋遷移だけのボタン（べた書き。業務の追加はボタンを 1 つ足す）
+│  │  ├─ composables/useHomePage.ts  # アコーディオンの開閉状態だけ
 │  │  └─ routes.ts
 │  ├─ scan/                     # 読み取り画面（全業務共通。12 章）
 │  │  ├─ pages/index.vue
@@ -178,7 +177,7 @@ src/
 - **ページ**は `features/<業務>/pages/<画面>/index.vue`（画面が 1 つの業務は `pages/index.vue`）。`MainLayout` で包み、main に UI 部品・業務の部品を並べるだけにする。
 - **画面ロジック**は `features/<業務>/composables/useXxxPage.ts`（ページ 1 つにつき 1 つ。5 章）。
 - **業務の部品**は `features/<業務>/components/`。2 つ以上の業務で使う部品は `components/ui/`、ロジックは `shared/` に置く。
-- 業務を追加するときは `features/<業務名>/` をコピーして作り、`router/routes.ts` と `features/home/menuItems.ts` に登録するだけで済む形にする。
+- 業務を追加するときは `features/<業務名>/` をコピーして作り、`router/routes.ts` に登録し、メニュー（`features/home/pages/index.vue`）にボタンを 1 つ足すだけで済む形にする。
 - `features/A` から `features/B` を import しない（共通化したいものは `components/ui/`・`shared/` へ。読み取り・紐づけの画面は `features/scan`・`features/link` にあるが、他の業務からはルート名で開くだけで import しない）。
 
 ---
@@ -1769,6 +1768,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - 画面のスクリプトは `features/<業務>/composables/useXxxPage.ts` に切り出す（画面と同名の `.ts` に置く決まりはやめた。5 章）。
 - 値はページが持ち、部品には `v-model`（`defineModel`）で渡す。部品は props を直接書き換えず、値・判定ロジックを持たない。値の変化への反応は `useXxxPage()` の `watch`、emit は「押した」などの操作だけ。押したらすぐ遷移するものは emit → `router.push`、選んでから確定するものは `v-model` ＋確定時に遷移（6.5）。
 - ページは MainLayout の `#header`・main・`#footer` に部品を置くだけで作る（移植しやすさのため。フッター項目の定義配列は廃止）。header は `MainHeader`（戻る＋ページ名＋ヘルプ）、footer は `FooterHome`・`FooterNav`・`FooterAction`・`FooterSheet`＋`SheetItem`。ヘルプは今はダイアログで「準備中」を出す仮実装（PDF 表示などは未定）（4 章）。
+- メニューはアコーディオン＋遷移だけのボタン（`BaseButton` の `to`）をテンプレートにべた書きする（メニュー定義のデータは持たない）。画面は CSS を足さず Vuetify の部品を並べるだけで作り、データのやり取り・ロジックは最小限、データはべた書きでもよい（データ層は後から分ける。ユーザー判断 2026-12-21）。
 - ストアは getter / setter だけ。読み込んだデータ（レスポンス）はストアに置く。一覧 → 詳細は ID を URL で渡す（6.2）。子・孫の値も親の `v-model` で管理し、部品の階層は 2 段までを目安にする（6.5）。
 
 未決:

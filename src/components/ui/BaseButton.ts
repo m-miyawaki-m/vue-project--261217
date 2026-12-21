@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import { computed } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 
 /** BaseButton の props */
 export interface BaseButtonProps {
@@ -19,6 +20,8 @@ export interface BaseButtonProps {
    * @defaultValue false
    */
   block?: boolean
+  /** 押したときの遷移先（`{ name: 'customer-search' }` のようにルート名で書く）。遷移だけのボタン（メニューなど）に使う */
+  to?: RouteLocationRaw
 }
 
 /**

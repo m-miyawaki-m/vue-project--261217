@@ -2,42 +2,43 @@
 /**
  * ホーム（メニュー）画面（`/home`。方針書 3 章）。
  *
- * 業務の一覧をカードで出し、押された業務の最初の画面へ進む。メニューの起点なので戻るボタン・フッターはない。
- * ロジックは composables/useHomePage.ts（useHomePage）、メニューの定義は menuItems.ts。
+ * 業務のグループをアコーディオン（BaseAccordion）で分け、中に業務ごとのボタン（BaseButton）を並べるだけ。
+ * メニューのデータは持たず、テンプレートにべた書きする。ボタンは押すとその画面へ遷移する（`to` だけで、ロジックはない）。
+ * メニューの起点なので戻るボタン・フッターはない。業務を足すときは BaseButton を 1 つ足す。
+ * ロジック（アコーディオンの開閉状態だけ）は composables/useHomePage.ts。
  */
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
 import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
+import BaseAccordion from '@/components/ui/BaseAccordion.vue'
+import BaseAccordionPanel from '@/components/ui/BaseAccordionPanel.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import { useHomePage } from '../composables/useHomePage'
 
-const { menuItems, onSelect } = useHomePage()
+const { openGroups } = useHomePage()
 </script>
 
 <template>
-  <!-- Home はメニューの起点なので戻るボタン・フッターなし（方針書 4.4、14 章） -->
   <MainLayout>
+    <!-- Home はメニューの起点なので戻るボタンなし（方針書 4.4） -->
     <template #header>
       <MainHeader :show-back="false" />
     </template>
 
-    <div class="text-body-2 text-medium-emphasis mt-2 mb-3">業務を選択してください</div>
-    <v-card
-      v-for="item in menuItems"
-      :key="item.title"
-      variant="flat"
-      border
-      class="mb-3"
-      @click="onSelect(item)"
-    >
-      <v-card-item :title="item.title" :subtitle="item.subtitle">
-        <template #prepend>
-          <v-avatar color="primary" variant="tonal">
-            <v-icon :icon="item.icon" />
-          </v-avatar>
-        </template>
-        <template #append>
-          <v-icon icon="mdi-chevron-right" class="text-medium-emphasis" />
-        </template>
-      </v-card-item>
-    </v-card>
+    <BaseAccordion v-model="openGroups" multiple>
+      <BaseAccordionPanel value="customer" title="顧客">
+        <BaseButton block prepend-icon="mdi-account-search" class="mb-2" :to="{ name: 'customer-search' }">顧客検索</BaseButton>
+      </BaseAccordionPanel>
+      <BaseAccordionPanel value="tools" title="読み取り">
+        <BaseButton
+          block
+          kind="secondary"
+          prepend-icon="mdi-barcode-scan"
+          class="mb-2"
+          :to="{ name: 'scan', query: { modes: 'barcode,qr', title: 'バーコード・QR 読み取り' } }"
+        >
+          バーコード・QR 読み取り
+        </BaseButton>
+      </BaseAccordionPanel>
+    </BaseAccordion>
   </MainLayout>
 </template>
