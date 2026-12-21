@@ -25,7 +25,7 @@ Vite + Vue 3 + Vuetify 4 で作る Android アプリ風の業務アプリ（最�
 - **REQUIRED**: ページは `features/<業務>/pages/<画面>/index.vue`（画面が 1 つの業務は `pages/index.vue`）。`MainLayout` で包み、テンプレートと `useXxxPage()` の呼び出しだけを書く。ロジックは `features/<業務>/composables/useXxxPage.ts` に書く（方針書 2 章・5 章）
 - **REQUIRED**: 業務の部品は `features/<業務>/components/` に置く。値はページ（`useXxxPage()`）が持ち、部品には `v-model`（部品側は `defineModel`）で渡す。部品は props を直接書き換えず、値・判定ロジックを持たない。emit は操作（カードを押した等）を知らせるときだけ（方針書 6.5）
 - **REQUIRED**: 画面から `v-btn` 等を直接使わず `components/ui/` の `Base〜` を使う（方針書 8 章）
-- **REQUIRED**: 通信はページ（`useXxxPage()`）→ 業務 API（`features/<業務>/api.ts`）→ 通信用メソッド（orval の生成クライアント）の 3 段。ページから通信用メソッドを直接呼ばない。業務 API は `callApi` で包んで呼ぶ・まとめるだけで型の変換はしない。ストアはデータ置き場（state・setter・reset）のみで、レスポンスを通信用の型のまま置く。変換（Input → リクエスト、レスポンス → モデル／View）はページロジック、同じ業務の画面に共通の変換は `features/<業務>/converters.ts`（方針書 5.3・6 章・13 章。データ層を分けた後）
+- **REQUIRED**: 通信はページ（`useXxxPage()`）→ 業務 API（`features/<業務>/api.ts`）→ 通信用メソッド（orval の生成クライアント）の 3 段。ページから通信用メソッドを直接呼ばない。業務 API は `callApi` で包んで呼ぶ・まとめるだけで型の変換はしない。ストアはデータ置き場（state・setter・reset）のみで、業務ごとにレスポンス用（`responseStore.ts`。レスポンスを通信用の型のまま置く）と UI 用（`uiStore.ts`。画面をまたいで残す検索条件などの UI の状態）の 2 つに分ける。変換（Input → リクエスト、レスポンス → モデル／View）はページロジック、同じ業務の画面に共通の変換は `features/<業務>/converters.ts`（方針書 5.3・6 章・13 章。データ層を分けた後）
 - **REQUIRED**: 関数は 50 行以内、ファイルは 300 行以内を目安に分割（コメント行は数えない）
 - **REQUIRED**: すべての関数・型・ストア・composable・コンポーネント（props / emits / slots / v-model）、および `useXxx()`・ストアの中の状態・算出値・関数・watch / onMounted などに日本語の TSDoc を厚めに書く。書き方は方針書 16 章と `.claude/rules/documentation.md`
 - **REQUIRED**: 今は PoC。業務は見本データ（`sampleData.ts`）とページごとのモデル型（`<業務><画面>Model`）で作り、子・孫にはモデルの一部を v-model で渡す（方針書 2.2・6.6）。`layouts/`・`components/ui/`・PoC の業務のページ一式からは `@/shared/`・`@/router/`・pinia を import しない（別のプロジェクトへ持っていけるように。方針書 2.1、`docs/guides/porting.md`）
@@ -41,7 +41,7 @@ Vite + Vue 3 + Vuetify 4 で作る Android アプリ風の業務アプリ（最�
 ## Directory Structure
 - `src/layouts/MainLayout/` 全画面共通のレイアウト（MainLayout = header / main / footer、MainHeader・MainFooter）
 - `src/components/ui/` 全業務共通の UI 部品（Vuetify のラッパー Base〜・CardList・types.ts）
-- `src/features/<業務>/` 業務単位。`pages/`（ページ＝index.vue）・`components/`（業務の部品）・`composables/`（useXxxPage）と types / api / store / link / routes。業務に属さない画面（start / home / scan / link）も同じ形で `features/` に置く
+- `src/features/<業務>/` 業務単位。`pages/`（ページ＝index.vue）・`components/`（業務の部品）・`composables/`（useXxxPage）と types / api / converters / responseStore・uiStore / link / routes。業務に属さない画面（start / home / scan / link）も同じ形で `features/` に置く
 - `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify=通知・確認、navigation=離脱確認、rules）
 - `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
 - `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方、`porting.md` = 画面を別のプロジェクトへ持っていく手順）

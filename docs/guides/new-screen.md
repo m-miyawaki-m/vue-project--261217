@@ -18,7 +18,7 @@
 1. 画面は `features/<業務>/pages/<画面>/index.vue`（テンプレートと呼び出しだけ）と `features/<業務>/composables/useXxxPage.ts`（ロジック）の 2 ファイルに分ける（2 章・5 章）
 2. 画面は `MainLayout` でラップし、`#header`（MainHeader）・main・`#footer`（FooterHome / FooterNav / FooterAction / FooterSheet）に部品を並べる（4 章）
 3. ボタン・入力欄などは `components/ui/` の `Base〜` を使い、`v-btn` 等を直接書かない（8 章）。業務の部品は `features/<業務>/components/` に作り、値は `v-model` で受け取る（6.5）
-4. 通信は `features/<業務>/api.ts`（業務 API）の関数を呼ぶだけ。業務 API の結果は通信用の型のままストアに置き、画面に出す形への変換は画面ロジック（`useXxxPage()`）で行う（5.3・6 章・13 章）
+4. 通信は `features/<業務>/api.ts`（業務 API）の関数を呼ぶだけ。業務 API の結果は通信用の型のままレスポンス用ストアに置き（画面をまたぐ UI の状態は UI 用ストア）、画面に出す形への変換は画面ロジック（`useXxxPage()`）で行う（5.3・6 章・13 章）
 5. 型・関数・props などすべてに日本語の TSDoc を書く（16 章）
 
 **終わりの条件**: `npm run build` と `npm run docs:check` が通り、画面を実際に操作して確かめたこと（7 章のチェックリスト）。
@@ -54,7 +54,8 @@ Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う�
   └ 画面ロジック composables/useXxxPage.ts … 入力チェック、遷移、ストアへの出し入れ、フッターの部品から呼ぶ関数
       │                                         Input → リクエスト、ストアのレスポンス → View の変換もここ
       ├ 変換 features/<業務>/converters.ts … 同じ業務の複数の画面で使う変換（純粋な関数）
-      ├ ストア features/<業務>/store.ts   … 値の置き場所（state・setter・reset）だけ。レスポンスは通信用の型のまま
+      ├ レスポンス用ストア features/<業務>/responseStore.ts … 業務 API の結果を通信用の型のまま置くだけ
+      ├ UI 用ストア features/<業務>/uiStore.ts … 画面をまたいで残す UI の状態（検索条件など）を置くだけ
       └ 業務 API features/<業務>/api.ts   … 通信用メソッドを callApi で包んで呼ぶ（複数の呼び出しのまとめ）。変換しない
           └ 通信用メソッド api/client/<業務>.ts … orval の生成クライアント（今はモック）
 ```
@@ -85,7 +86,8 @@ src/features/order/
 ├─ types.ts                       … Input / View（4.3）
 ├─ api.ts                         … 業務 API（4.4）
 ├─ converters.ts                  … レスポンス → View の変換（一覧・詳細で共通。4.4）
-├─ store.ts                       … useOrderStore（4.5）
+├─ responseStore.ts               … useOrderResponseStore（レスポンス用。4.5）
+├─ uiStore.ts                     … useOrderUiStore（UI 用。4.5）
 ├─ routes.ts                      … 3 ルート（4.6）
 ├─ index.ts                       … 業務の登録（4.7）
 ├─ listFields.ts                 … 一覧カードの表示項目（4.9）
@@ -155,7 +157,7 @@ URL のパラメータ（`/order/:orderNo`）は `props: true` にして、画�
 1. **型**: `features/customer/types.ts` に表示の型（`CustomerVisitView` など）を足す。入力があれば `CustomerVisitInput` と `createCustomerVisitInput()` も
 2. **通信**: `api/client/model.ts` に通信用の型、`api/client/customer.ts` に通信用メソッド（モック）を足す
 3. **業務 API**: `features/customer/api.ts` に `getCustomerVisits(id)` などを足す。`callApi` で包んで、通信用の型のまま `ApiResult<T>` を返す（4.4 と同じ形）。View への変換は画面ロジックで行い、ほかの画面と共通なら `converters.ts` に足す
-4. **ストア（必要なときだけ）**: 画面をまたいで残したい値（検索条件・結果など）だけ `store.ts` に state と setter を足し、**`reset()` にも初期化を足す**。その画面の中だけで使う値は `useXxxPage()` の `ref` で持つ
+4. **ストア（必要なときだけ）**: 取得したレスポンスは `responseStore.ts`、画面をまたいで残したい UI の状態（検索条件など）は `uiStore.ts` に state と setter を足し、**`reset()` にも初期化を足す**。その画面の中だけで使う値は `useXxxPage()` の `ref` で持つ
 5. **ルート**: `features/customer/routes.ts` に 1 件足す。`meta.feature` は `'customer'`、`parent` は戻り先の画面
 6. **画面**: `features/customer/pages/visits/index.vue` と `features/customer/composables/useCustomerVisitsPage.ts` を作る（雛形は 4.8〜4.10 から近いものを選ぶ）
 7. **入口**: 遷移元の画面に入口を作る。フッターなら `<FooterNav icon="mdi-history" label="来店履歴" :to="{ name: 'customer-visits', params: { id } }" />`（または FooterSheet の中の `SheetItem` に `:to`）、または `useXxxPage()` の関数で `router.push(...)`。いまの「準備中」通知（`onNotReady`）を置き換える
@@ -371,7 +373,7 @@ import type { GetOrdersParams, OrderDto, OrderListResponse } from '@/api/client/
  * ```ts
  * const result = await searchOrders(toOrdersParams(condition.value))
  * if (!result.ok) return
- * store.setListItems(result.data.items)
+ * responses.setListItems(result.data.items)
  * ```
  */
 export async function searchOrders(params: GetOrdersParams): Promise<ApiResult<OrderListResponse>> {
@@ -433,55 +435,50 @@ export function toDetailView(dto: OrderDto): OrderDetailView {
 }
 ```
 
-### 4.5 ストア（`src/features/order/store.ts`）
+### 4.5 ストア（`src/features/order/responseStore.ts`・`src/features/order/uiStore.ts`）
+
+ストアはレスポンス用と UI 用の 2 つに分ける（方針書 6.2）。どちらも値を置くだけで、通信・変換・入力チェックは書かない。
+
+`features/order/responseStore.ts`
 
 ```ts
 /**
- * 受注業務のストア（方針書 6.2）。
+ * 受注業務のレスポンス用ストア（方針書 6.2）。
  *
  * @packageDocumentation
  */
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { OrderDto } from '@/api/client/model'
-import { createOrderSearchInput, type OrderSearchInput } from './types'
 
 /**
- * 受注業務のストア（方針書 6.2）。データの置き場所だけ: state ＋ 値を入れるだけの setter ＋ reset。
- * 通信・入力チェック・型変換はここに書かない。業務 API の結果は通信用の型（OrderDto）のまま置く（変換は画面ロジック）。
+ * 受注業務のレスポンス用ストア（方針書 6.2）。業務 API の結果を通信用の型（OrderDto）のまま置くだけ。
+ * 画面に出す形への変換は画面ロジック（composables）か converters.ts が行う。
  *
  * 別の業務へ移ると `reset()` が呼ばれて消える（方針書 6.4。登録は index.ts）。
  *
  * @returns ストア。メンバーは次のとおり。
- * - `searchInput` … 検索条件（画面で storeToRefs して v-model に直接使う）
  * - `listItems` … 検索結果（レスポンスの受注のまま）
- * - `searched` … 検索済みか（未検索と 0 件を区別する）
  * - `detail` … 表示中の詳細（レスポンスの受注のまま）
- * - `setListItems(items)` … 検索結果を置き、検索済みにする
+ * - `setListItems(items)` … 検索結果を置く
  * - `setDetail(dto)` … 詳細を置く（null で消す）
- * - `clearSearchInput()` … 検索条件だけを初期値に戻す（検索画面の「クリア」）
  * - `reset()` … 全項目を初期値に戻す
  */
-export const useOrderStore = defineStore('order', () => {
+export const useOrderResponseStore = defineStore('order-response', () => {
   // state
-  /** 検索条件（画面で storeToRefs して v-model に直接使う） */
-  const searchInput = ref<OrderSearchInput>(createOrderSearchInput())
   /** 検索結果（レスポンスの受注のまま） */
   const listItems = ref<OrderDto[]>([])
-  /** 検索済みか（未検索と 0 件を区別する） */
-  const searched = ref(false)
   /** 表示中の詳細（レスポンスの受注のまま） */
   const detail = ref<OrderDto | null>(null)
 
   // setter（値を入れるだけ）
   /**
-   * 検索結果を置き、検索済みにする。
+   * 検索結果を置く。
    *
    * @param items - 検索結果の受注
    */
   function setListItems(items: OrderDto[]) {
     listItems.value = items
-    searched.value = true
   }
   /**
    * 詳細を置く。
@@ -491,6 +488,57 @@ export const useOrderStore = defineStore('order', () => {
   function setDetail(dto: OrderDto | null) {
     detail.value = dto
   }
+  /** 別の業務へ移るときに呼ばれる（方針書 6.4）。全項目を初期値に戻す */
+  function reset() {
+    listItems.value = []
+    detail.value = null
+  }
+
+  return { listItems, detail, setListItems, setDetail, reset }
+})
+```
+
+`features/order/uiStore.ts`
+
+```ts
+/**
+ * 受注業務の UI 用ストア（方針書 6.2）。
+ *
+ * @packageDocumentation
+ */
+import { ref } from 'vue'
+import { defineStore } from 'pinia'
+import { createOrderSearchInput, type OrderSearchInput } from './types'
+
+/**
+ * 受注業務の UI 用ストア（方針書 6.2）。画面をまたいで残す UI の状態だけを置く（レスポンスは置かない）。
+ * その画面の中だけで使う値（ダイアログの開閉など）はここに入れず、useXxxPage() の ref で持つ。
+ *
+ * 別の業務へ移ると `reset()` が呼ばれて消える（方針書 6.4。登録は index.ts）。
+ *
+ * @returns ストア。メンバーは次のとおり。
+ * - `searchInput` … 検索条件（画面で storeToRefs して v-model に直接使う）
+ * - `searched` … 検索済みか（未検索と 0 件を区別する）
+ * - `setSearched(value)` … 検索済みかを置く
+ * - `clearSearchInput()` … 検索条件だけを初期値に戻す（検索画面の「クリア」）
+ * - `reset()` … 全項目を初期値に戻す
+ */
+export const useOrderUiStore = defineStore('order-ui', () => {
+  // state
+  /** 検索条件（画面で storeToRefs して v-model に直接使う） */
+  const searchInput = ref<OrderSearchInput>(createOrderSearchInput())
+  /** 検索済みか（未検索と 0 件を区別する） */
+  const searched = ref(false)
+
+  // setter（値を入れるだけ）
+  /**
+   * 検索済みかを置く。
+   *
+   * @param value - 検索したら true
+   */
+  function setSearched(value: boolean) {
+    searched.value = value
+  }
   /** 検索条件だけを初期値に戻す */
   function clearSearchInput() {
     searchInput.value = createOrderSearchInput()
@@ -498,12 +546,10 @@ export const useOrderStore = defineStore('order', () => {
   /** 別の業務へ移るときに呼ばれる（方針書 6.4）。全項目を初期値に戻す */
   function reset() {
     searchInput.value = createOrderSearchInput()
-    listItems.value = []
     searched.value = false
-    detail.value = null
   }
 
-  return { searchInput, listItems, searched, detail, setListItems, setDetail, clearSearchInput, reset }
+  return { searchInput, searched, setSearched, clearSearchInput, reset }
 })
 ```
 
@@ -562,15 +608,19 @@ export const orderRoutes: RouteRecordRaw[] = [
  * @packageDocumentation
  */
 import { registerFeatureReset } from '@/router/featureReset'
-import { useOrderStore } from './store'
+import { useOrderResponseStore } from './responseStore'
+import { useOrderUiStore } from './uiStore'
 
 /**
  * 受注業務の登録（main.ts から features/index.ts 経由で 1 回だけ呼ばれる）。
  *
- * - 別の業務へ移るときに受注ストアを reset する処理を登録する（方針書 6.4）
+ * - 別の業務へ移るときに受注のストア（レスポンス用・UI 用の両方）を reset する処理を登録する（方針書 6.4）
  */
 export function registerOrderFeature(): void {
-  registerFeatureReset('order', () => useOrderStore().reset())
+  registerFeatureReset('order', () => {
+    useOrderResponseStore().reset()
+    useOrderUiStore().reset()
+  })
 }
 ```
 
@@ -592,7 +642,8 @@ import { rules, type Rule } from '@/shared/rules'
 import { openScan, useScanResult } from '@/shared/scan/useScan'
 import type { GetOrdersParams } from '@/api/client/model'
 import { searchOrders } from '../api'
-import { useOrderStore } from '../store'
+import { useOrderResponseStore } from '../responseStore'
+import { useOrderUiStore } from '../uiStore'
 import { ORDER_STATUS_OPTIONS, type OrderSearchInput } from '../types'
 
 /** 受注番号の読み取り結果の受け取り先（`<画面>.<項目>` の形で、アプリ内で一意にする） */
@@ -618,8 +669,8 @@ function toOrdersParams(cond: OrderSearchInput): GetOrdersParams {
 /**
  * 受注検索画面のロジック。
  *
- * - 入力条件はストアの Input をそのまま v-model に使う（一覧から戻っても条件が残る。方針書 6.3）。
- * - 「検索」で入力チェックし、OK なら入力をリクエストに変換して検索し、結果（レスポンスのまま）をストアに入れ、一覧へ進む。
+ * - 入力条件は UI 用ストアの Input をそのまま v-model に使う（一覧から戻っても条件が残る。方針書 6.3）。
+ * - 「検索」で入力チェックし、OK なら入力をリクエストに変換して検索し、結果（レスポンスのまま）をレスポンス用ストアに入れ、一覧へ進む。
  * - 受注番号は読み取り画面（バーコード／QR）からも入力できる。
  *
  * @returns 表示に使う値と操作。
@@ -635,8 +686,9 @@ function toOrdersParams(cond: OrderSearchInput): GetOrdersParams {
 export function useOrderSearchPage() {
   // 1. 依存
   const router = useRouter()
-  const store = useOrderStore()
-  const { searchInput: condition } = storeToRefs(store)
+  const responses = useOrderResponseStore()
+  const ui = useOrderUiStore()
+  const { searchInput: condition } = storeToRefs(ui)
 
   // 2. 状態
   /** フォームの参照（入力チェックに使う） */
@@ -655,11 +707,11 @@ export function useOrderSearchPage() {
   // 4. 関数
   /** クリア。検索条件を初期値に戻し、エラー表示も消す */
   function onClear() {
-    store.clearSearchInput()
+    ui.clearSearchInput()
     form.value?.resetValidation()
   }
 
-  /** 検索。入力チェック → 検索 → 結果をストアへ → 一覧へ */
+  /** 検索。入力チェック → 検索 → 結果をレスポンス用ストアへ → 一覧へ */
   async function onSearch() {
     if (loading.value || !form.value) return
     const { valid } = await form.value.validate()
@@ -668,7 +720,8 @@ export function useOrderSearchPage() {
     const result = await searchOrders(toOrdersParams(condition.value))
     loading.value = false
     if (!result.ok) return // 失敗の通知は callApi が済ませている
-    store.setListItems(result.data.items)
+    responses.setListItems(result.data.items)
+    ui.setSearched(true)
     router.push({ name: 'order-list' })
   }
 
@@ -778,32 +831,33 @@ export const orderListFields: CardField<OrderListItemView>[] = [
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { useOrderStore } from '../store'
+import { useOrderResponseStore } from '../responseStore'
+import { useOrderUiStore } from '../uiStore'
 import type { OrderListItemView } from '../types'
 import { toListItemView } from '../converters'
 import { orderListFields } from '../listFields'
 
 /**
- * 受注一覧画面のロジック。ストアの検索結果（レスポンス）をカード用の View に変換して出し、押されたカードの詳細へ進む。
+ * 受注一覧画面のロジック。レスポンス用ストアの検索結果をカード用の View に変換して出し、押されたカードの詳細へ進む。
  *
  * @remarks
- * 検索結果はストアに入っているので、一覧では通信しない（詳細から戻っても再検索しない）。
+ * 検索結果はレスポンス用ストアに入っているので、一覧では通信しない（詳細から戻っても再検索しない）。
  *
  * @returns 表示に使う値と操作。
- * - `rows` … 一覧カード（ストアの listItems を View に変換したもの）
- * - `searched` … 検索済みか（未検索で開かれたときの表示に使う）
+ * - `rows` … 一覧カード（レスポンス用ストアの listItems を View に変換したもの）
+ * - `searched` … 検索済みか（UI 用ストア。未検索で開かれたときの表示に使う）
  * - `fields` … カードの表示項目（listFields.ts）
  * - `onSelect(item)` … カードが押されたとき。その受注の詳細へ進む
  */
 export function useOrderListPage() {
   // 1. 依存
   const router = useRouter()
-  const store = useOrderStore()
-  const { searched } = storeToRefs(store)
+  const responses = useOrderResponseStore()
+  const { searched } = storeToRefs(useOrderUiStore())
 
   // 3. 算出
-  /** 一覧カード（ストアの検索結果を View に変換。ストアが変われば作り直される） */
-  const rows = computed<OrderListItemView[]>(() => store.listItems.map(toListItemView))
+  /** 一覧カード（レスポンス用ストアの検索結果を View に変換。ストアが変われば作り直される） */
+  const rows = computed<OrderListItemView[]>(() => responses.listItems.map(toListItemView))
 
   // 4. 関数
   /** カードが押されたら、その受注の詳細へ進む */
@@ -864,7 +918,7 @@ const { rows, searched, fields, onSelect } = useOrderListPage()
  */
 import { computed, onMounted, watch } from 'vue'
 import { getOrderDetail } from '../api'
-import { useOrderStore } from '../store'
+import { useOrderResponseStore } from '../responseStore'
 import type { OrderDetailView } from '../types'
 import { toDetailView } from '../converters'
 
@@ -893,7 +947,7 @@ function toRows(view: OrderDetailView): OrderDetailRow[] {
 }
 
 /**
- * 受注詳細画面のロジック（表示のみ）。画面を開いたときに詳細を取得してストアに入れ、ストアのレスポンスを View に変換して出す。
+ * 受注詳細画面のロジック（表示のみ）。画面を開いたときに詳細を取得してレスポンス用ストアに入れ、それを View に変換して出す。
  *
  * 編集が必要になったら、顧客詳細（features/customer/detail）と同じく表示モード⇔編集モードの切り替えにする（方針書 11 章）。
  *
@@ -904,7 +958,7 @@ function toRows(view: OrderDetailView): OrderDetailRow[] {
  */
 export function useOrderDetailPage(props: { orderNo: string }) {
   // 1. 依存
-  const store = useOrderStore()
+  const store = useOrderResponseStore()
 
   // 3. 算出
   /** ストアの詳細（レスポンス）を View に変換する。別の受注のもの（前に開いた受注）なら出さない */
@@ -916,7 +970,7 @@ export function useOrderDetailPage(props: { orderNo: string }) {
 
   // 4. 関数
   /**
-   * 受注詳細を読み込んで、レスポンスのままストアに入れる。
+   * 受注詳細を読み込んで、レスポンスのままレスポンス用ストアに入れる。
    *
    * @param orderNo - 受注番号
    */
@@ -1064,7 +1118,7 @@ const { title, saving, onSave } = useXxxPage(props)
 
 ### 5.4 一覧画面（CardList。方針書 10 章）
 
-- 一覧では通信しない。検索画面が結果をストアに入れ、一覧はそれを `storeToRefs` で出すだけ（詳細から戻っても再検索しない）
+- 一覧では通信しない。検索画面が結果をレスポンス用ストアに入れ、一覧はそれを `computed` で View にして出すだけ（詳細から戻っても再検索しない）
 - `searched` が false（再読み込みなどで検索せずに開いた）のときは、0 件ではなく「検索してください」を出す
 - 表示項目の増減・並べ替えは `listFields.ts` の配列だけを変える。値の整形は View への変換（`converters.ts` の `toListItemView`）で済ませる（どうしても表示の直前でしたいときは `CardField.format`）
 
@@ -1072,7 +1126,7 @@ const { title, saving, onSave } = useXxxPage(props)
 
 編集できる詳細は、画面遷移せず 1 画面でモードを切り替える。PoC の実例は `src/features/customer/composables/useCustomerDetailPage.ts`（`model.input` があれば編集モード、キャンセル／保存のみ）。データ層を分けた後は次の形にする:
 
-- 状態: `mode`（`'view' | 'edit'`）、`input`（編集中の値）、`original`（編集開始時の値）。**編集中の値はストアに入れない**（保存に成功した詳細だけ `store.setDetail()`）
+- 状態: `mode`（`'view' | 'edit'`）、`input`（編集中の値）、`original`（編集開始時の値）。**編集中の値はストアに入れない**（保存に成功した詳細だけレスポンス用ストアの `setDetail()`）
 - 編集開始: `create<業務>DetailInput(view)` で `input` と `original` を作る
 - 変更あり判定: `isDirty = isEditing && JSON.stringify(input) !== JSON.stringify(original)`
 - フッター: 表示モード「ホーム／一覧／編集…」、編集モード「キャンセル／元に戻す／保存」
@@ -1103,7 +1157,7 @@ useScanResult(SCAN_TARGET, (result) => {
 ```
 
 - 複数件読むときは `multiple: true` にし、`result.items` を全部使う。RFID は `modes: ['rfid']`（常に複数）
-- 読み取り画面へ行って戻っても入力が消えないのは、入力がストアにあり、読み取り画面が `meta.common` だから。**読み取りを呼ぶ画面の入力は、画面の `ref` ではなくストアに置く**（画面の `ref` は戻ったときに作り直される）
+- 読み取り画面へ行って戻っても入力が消えないのは、入力がストアにあり、読み取り画面が `meta.common` だから。**読み取りを呼ぶ画面の入力は、画面の `ref` ではなく UI 用ストアに置く**（画面の `ref` は戻ったときに作り直される）
 
 ### 5.7 紐づけ画面を使う（方針書 12.7）
 
@@ -1158,7 +1212,7 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 - [ ] `v-btn` `v-text-field` などを画面で直接使っていない（`Base〜` を使っている）
 - [ ] 業務の部品は `features/<業務>/components/` にあり、値はページから `v-model` で受け取っている（部品が値・判定ロジックを持っていない）
 - [ ] 通信は業務 API 経由（画面から `api/client/` の関数や `callApi` を直接呼んでいない）。画面ロジックが通信用の型を使うときは `import type` だけ。`.vue` とテンプレートには通信用の型を出さず View を渡している
-- [ ] ストアに通信・変換・入力チェックがない（レスポンスは通信用の型のまま置く）。業務 API に型の変換がない。新しい state を足したら `reset()` にも足した
+- [ ] ストアに通信・変換・入力チェックがない。レスポンスはレスポンス用ストアに通信用の型のまま、画面をまたぐ UI の状態は UI 用ストアに置き、混ぜていない。業務 API に型の変換がない。新しい state を足したら `reset()` にも足した
 - [ ] 別の `features/` を import していない
 - [ ] ルートに `meta.feature`（業務内で同じ値）・`title`・`parent` がある。ケース A は `features/index.ts`・`router/routes.ts` に登録し、メニューにボタンを足した
 - [ ] 関数 50 行・ファイル 300 行の目安を超えていない（コメント行は数えない）
@@ -1185,12 +1239,12 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 
 | 症状 | 原因と直し方 |
 | --- | --- |
-| 一覧から検索に戻ると条件が消える | 条件を画面の `ref` に持っている → ストアの `searchInput` を `storeToRefs` で v-model に使う |
+| 一覧から検索に戻ると条件が消える | 条件を画面の `ref` に持っている → UI 用ストアの `searchInput` を `storeToRefs` で v-model に使う |
 | 読み取りから戻ると入力が消える | 同上。読み取り画面は別ルートなので、画面の `ref` は作り直される |
 | 別の業務から戻っても前の結果が残る | `index.ts` の `registerFeatureReset` の業務名と、ルートの `meta.feature` が違う／登録を `features/index.ts` に足していない／`reset()` に新しい state を足していない |
 | ストアを分割代入したら画面が更新されない | `const { listItems } = useXxxStore()` ではなく `storeToRefs(store)` を使う |
 | 通信エラーで通知が 2 回出る | `callApi` が通知済みなのに画面でも `notify.error()` している → `if (!result.ok) return` だけにする |
-| 詳細で前に開いたデータが一瞬出る | ストアの `detail` の ID と props の ID を比べて、違えば null にする（4.10 の `view`） |
+| 詳細で前に開いたデータが一瞬出る | レスポンス用ストアの `detail` の ID と props の ID を比べて、違えば null にする（4.10 の `view`） |
 | `docs:check` が「ドキュメントがありません」で落ちる | 一覧に出た宣言に `/** */` を書く。interface のプロパティ・関数の引数も対象 |
 
 ---

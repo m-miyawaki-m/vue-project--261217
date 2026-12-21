@@ -13,12 +13,12 @@
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
 | レイアウト継承 | 共通レイアウト `MainLayout.vue`（header / main / footer）で各ページを**ラップ**する方式。header は `MainHeader`（戻る＋タイトル）、footer は `MainFooter`、main に部品を並べる。必要な画面だけスロットで上書き（4 章） |
 | フッター | 全画面で共通部品 **`MainFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
-| 画面の型 | **ページごとにモデル型を 1 つ**（`<業務><画面>Model`）持ち、子・孫にはその一部を v-model で渡す。ページ間は小さな型だけ（検索条件はクエリ、ID は URL）。共通の型は業務の `types.ts` に 1 回だけ書く（6.6）。データ層を分けた後は、業務ストアにレスポンス（通信用の型のまま）を置き、各ページの `useXxxPage()` がそこから自分のモデル・表示 `XxxView` に変換する（5.3） |
+| 画面の型 | **ページごとにモデル型を 1 つ**（`<業務><画面>Model`）持ち、子・孫にはその一部を v-model で渡す。ページ間は小さな型だけ（検索条件はクエリ、ID は URL）。共通の型は業務の `types.ts` に 1 回だけ書く（6.6）。データ層を分けた後は、レスポンス用ストアにレスポンス（通信用の型のまま）を置き、各ページの `useXxxPage()` がそこから自分のモデル・表示 `XxxView` に変換する（5.3） |
 | 持ち出し | `layouts/`・`components/ui/`・PoC の業務（start・home・customer）のページ一式は、**vue・vue-router・vuetify だけで動く**（このプロジェクトの通知・通信・ストアを呼ばない）。別のプロジェクトにはフォルダをコピーし、向こうのルーターに `routes.ts` の配列を足すだけで動く（2.1） |
 | 段階 | **今は PoC（ワイヤーフレームの代わり）**。顧客業務は見本データのべた書き（`sampleData.ts`）でストア・通信なし。ストア・業務 API の節（5.3・6.2〜6.4・13 章）はデータ層を分けた後の形（2.2） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）で、その下に**読み取りデバイス層（端末カメラ／外部機器）** を置き、モードごとにどちらを使うかを設定で切り替える。外部機器はメーカー SDK（`.aar`）を**自作の Capacitor プラグイン**で包んで呼ぶ（12.8）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
-| 状態管理 | Pinia（読み取り・通知など shared の共通処理）。業務のストアはデータ層を分けるときに作る（PoC の顧客はストアなし。検索条件は URL のクエリで一覧へ渡し、戻るときもクエリで戻す） |
+| 状態管理 | Pinia（読み取り・通知など shared の共通処理）。業務のストアはデータ層を分けるときに作り、**レスポンス用（`responseStore.ts`）と UI 用（`uiStore.ts`）の 2 つ**に分ける（6.2）。PoC の顧客はストアなし（検索条件は URL のクエリで一覧へ渡し、戻るときもクエリで戻す） |
 | 通信 | **ページ（`useXxxPage()`）→ 業務 API（`features/<業務>/api.ts`）→ 通信用メソッド（orval の生成クライアント）** の一方向。ページから通信用メソッドを直接呼ばない。業務 API は `callApi()` で包んで呼ぶ・複数の呼び出しをまとめるだけで、**型の変換はしない**（変換はページロジック）。通信用メソッドは orval で自動生成する前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に `pages/`（ページ）・`components/`（業務の部品）・`composables/`（画面ロジック）とストア・API・型をまとめる。業務に属さない画面（start / home / scan / link）も同じ形（2 章） |
 | コメント・仕様書 | Javadoc 相当として **TSDoc**（`/** */` と `@param` `@returns` など）を全ファイルに書き、**`npm run docs`** で仕様書（TS は TypeDoc で HTML／Markdown、Vue コンポーネントは vue-docgen-api で props／emits／slots の一覧）を生成する。抜けは `npm run docs:check` で検出する（16 章） |
@@ -129,8 +129,9 @@ src/
 │     ├─ routes.ts              # この業務の 3 ルート（持ち出し先のルーターにそのまま足せる）
 │     ├─ types.ts               # 共通の型（Customer・CustomerCondition）とページのモデル（6.6）
 │     ├─ condition.ts           # 検索条件の初期値・クエリとの変換・絞り込み
-│     ├─ sampleData.ts          # 見本データ（PoC。データ層を分けるときに api.ts・store.ts に置き換える）
-│     │                         #   分けた後は api.ts（業務 API）・store.ts（レスポンスの置き場）・converters.ts（画面に共通の変換）を足す
+│     ├─ sampleData.ts          # 見本データ（PoC。データ層を分けるときに api.ts・ストアに置き換える）
+│     │                         #   分けた後は api.ts（業務 API）・responseStore.ts（レスポンスの置き場）・
+│     │                         #   uiStore.ts（画面をまたいで残す UI の状態）・converters.ts（画面に共通の変換）を足す
 │     ├─ link.ts                # 紐づけ処理の登録（12.7。見本データで ID を確認）
 │     └─ index.ts               # 業務の登録（紐づけ処理）
 ├─ api/
@@ -492,10 +493,10 @@ export function useXxxPage(props?: Props) {
 
 ```
 画面（Input） ──ページロジック（useXxxPage）で変換──▶ 通信用の型（Params）──▶ 業務 API
-画面（View）  ◀──ページロジック（useXxxPage）で変換── 業務ストア（Response / Dto のまま）◀── 業務 API
+画面（View）  ◀──ページロジック（useXxxPage）で変換── レスポンス用ストア（Response / Dto のまま）◀── 業務 API
 ```
 
-- 変換は**各ページの画面ロジック（`useXxxPage()`）** で行う。業務 API は変換せず、通信用の型のまま返す。業務ストアにもレスポンスを通信用の型のまま置く（6.2）。
+- 変換は**各ページの画面ロジック（`useXxxPage()`）** で行う。業務 API は変換せず、通信用の型のまま返す。レスポンス用ストアにもレスポンスを通信用の型のまま置く（6.2）。
 - 表示用の変換は `computed` で書く（ストアの値が変われば表示も変わる）。リクエストの組み立て（Input → Params）は、通信する関数の中で行う。
 - 同じ業務の複数の画面で同じ変換を使うとき（一覧カードと詳細で同じ整形など）は、業務の **`features/<業務>/converters.ts`** に関数を置いてページから呼ぶ（純粋な関数だけ。通信・ストアは触らない）。別の業務と共有したい変換は `shared/` に置く。
 - 画面ロジック・ストア・`converters.ts` が通信用の型を使うときは `import type` で型だけを読む。通信用メソッド（関数）を import してよいのは業務 API だけ（13.2）。
@@ -559,64 +560,82 @@ export interface CustomerDetailView {
 
 | 層 | 持つもの・やること | やらないこと |
 | --- | --- | --- |
-| **ストア**（`features/<業務>/store.ts`） | データの置き場所だけ。state ＋ getter／setter（`reset()` も初期値を入れる setter） | 通信、入力チェック、活性判定、型変換などのロジック |
+| **レスポンス用ストア**（`features/<業務>/responseStore.ts`） | 業務 API の結果（レスポンス）を通信用の型のまま置くだけ。state ＋ getter／setter ＋ `reset()` | 通信、入力チェック、活性判定、型変換などのロジック。UI の状態 |
+| **UI 用ストア**（`features/<業務>/uiStore.ts`） | 画面をまたいで残す UI の状態（検索条件の Input・アコーディオンの開閉・検索済みか など）。state ＋ getter／setter ＋ `reset()` | 同上。レスポンス |
 | **画面ロジック**（`useXxxPage()`、親） | 入力チェック、活性／表示の条件、画面遷移、業務 API の呼び出しと結果のストアへのセット、**Input → リクエスト・ストアのレスポンス → ページのモデル／View の変換**（共通の変換は `converters.ts`） | 通信用メソッドの直接呼び出し |
 | **業務 API**（`features/<業務>/api.ts`） | 通信用メソッドを `callApi` で包んで呼ぶ、1 つの操作で複数の API を呼ぶときのまとめ。戻り値は通信用の型のまま | 型の変換、画面の状態やストアの操作 |
 | **子コンポーネント**（`Base〜`、`CardList`、業務の部品） | 親から `v-model`・props で受けて表示・入力する。操作だけ `emit` で知らせる（6.5） | 状態やロジックを持つこと |
 
 「変わったロジック」は必ず画面ロジックか業務ロジックに書き、ストアと子コンポーネントには書かない。
 
-### 6.2 ストアはデータ置き場
+### 6.2 ストアはデータ置き場（レスポンス用と UI 用に分ける）
 
 > **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
 
-- 業務ごとに 1 ストア（`use<業務>Store`、Setup Store 形式）。**中身は getter / setter だけ**にする（ユーザー判断 2026-12-21）。通信・変換・判定は入れない。
-- 持つもの: **読み込んだデータ（業務 API の結果＝レスポンスを通信用の型のまま: 検索結果・詳細・選択肢）** と、画面をまたいで残したい入力（検索条件・アコーディオンの開閉状態）。ページはストアのレスポンスから自分のモデル・View を `computed` で作る（5.3）。
-  → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない。
-- 一覧 → 詳細は、選んだ ID を URL（`/customer/:id`）で渡す。詳細画面はその ID で取得し、レスポンスをストアに置く（「選択中」をストアで受け渡ししない）。
+- 業務ごとに **2 つのストア**を作る（ユーザー判断 2026-12-22）。どちらも Setup Store 形式で、**中身は getter / setter と `reset()` だけ**（ユーザー判断 2026-12-21）。通信・変換・判定は入れない。
+
+| ストア | ファイル・名前 | 持つもの |
+| --- | --- | --- |
+| **レスポンス用** | `features/<業務>/responseStore.ts`・`use<業務>ResponseStore` | 業務 API の結果を**通信用の型のまま**: 検索結果・詳細・選択肢（マスタ） |
+| **UI 用** | `features/<業務>/uiStore.ts`・`use<業務>UiStore` | **画面をまたいで残す UI の状態**: 検索条件（Input）・アコーディオンの開閉・検索済みか・選んでいるタブ など |
+
+- 分ける理由: 「サーバーから来たデータ」と「利用者が画面で操作した状態」を混ぜない。レスポンスは API の型のまま 1 か所にあり、各ページが `computed` で自分のモデル・View に変換する（5.3）。UI の状態は画面の型（Input など）で持ち、`v-model` に直接使う（6.3）。
+  → 一覧から検索に戻っても条件が残り（UI 用）、詳細から一覧に戻っても再検索しない（レスポンス用）。
+- 一覧 → 詳細は、選んだ ID を URL（`/customer/:id`）で渡す。詳細画面はその ID で取得し、レスポンスをレスポンス用ストアに置く（「選択中」をストアで受け渡ししない）。
 - getter はそのまま読むだけ（加工が要るなら画面ロジックの `computed` で）。setter は値を入れるだけの `setXxx()`。
-- `reset()` は全項目を初期値に戻す。初期値は `createXxxInput()` など型ファイルの初期値関数を使う。
-- 画面の中だけで使う一時的な状態（ダイアログの開閉、詳細の編集中の値など）はストアに入れず、画面ロジック（`useXxxPage()`）の `ref` で持つ。
+- `reset()` は全項目を初期値に戻す。初期値は `createXxxInput()` など型ファイルの初期値関数を使う。別の業務へ移るときは 2 つとも reset する（6.4）。
+- 画面の中だけで使う一時的な状態（ダイアログの開閉、詳細の編集中の値など）はどちらのストアにも入れず、画面ロジック（`useXxxPage()`）の `ref` で持つ。
+- どちらに置くか迷ったら: サーバーから取ったものはレスポンス用、利用者の操作で変わり別の画面から戻っても残したいものは UI 用、その画面を離れたら要らないものは `ref`。
 
 ```ts
-// src/features/customer/store.ts
+// src/features/customer/responseStore.ts（レスポンス用）
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { CustomerDto } from '@/api/client/model'
-import { createCustomerSearchInput, type CustomerSearchInput } from './types'
 
-export const useCustomerStore = defineStore('customer', () => {
-  // state
-  const searchInput = ref<CustomerSearchInput>(createCustomerSearchInput())   // 検索条件（v-model で直接使う）
-  const openGroups = ref<string[]>(['basic'])                               // 検索条件のアコーディオン
+export const useCustomerResponseStore = defineStore('customer-response', () => {
   const listItems = ref<CustomerDto[]>([])                                  // 検索結果（レスポンスのまま）
-  const detail = ref<CustomerDto | null>(null)                              // 選択中の詳細（レスポンスのまま）
+  const detail = ref<CustomerDto | null>(null)                              // 表示中の詳細（レスポンスのまま）
 
-  // setter（値を入れるだけ）
   function setListItems(items: CustomerDto[]) { listItems.value = items }
   function setDetail(dto: CustomerDto | null) { detail.value = dto }
-  function clearSearchInput() { searchInput.value = createCustomerSearchInput() }
+  function reset() { listItems.value = []; detail.value = null }            // 別機能へ移るときに呼ぶ（6.4）
 
-  // 別機能へ移るときに呼ぶ（6.4）
-  function reset() {
+  return { listItems, detail, setListItems, setDetail, reset }
+})
+```
+
+```ts
+// src/features/customer/uiStore.ts（UI 用）
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { createCustomerSearchInput, type CustomerSearchInput } from './types'
+
+export const useCustomerUiStore = defineStore('customer-ui', () => {
+  const searchInput = ref<CustomerSearchInput>(createCustomerSearchInput())   // 検索条件（v-model で直接使う）
+  const openGroups = ref<string[]>(['basic'])                               // 検索条件のアコーディオン
+  const searched = ref(false)                                               // 検索済みか（未検索と 0 件を区別する）
+
+  function setSearched(value: boolean) { searched.value = value }
+  function clearSearchInput() { searchInput.value = createCustomerSearchInput() }
+  function reset() {                                                        // 別機能へ移るときに呼ぶ（6.4）
     searchInput.value = createCustomerSearchInput()
     openGroups.value = ['basic']
-    listItems.value = []
-    detail.value = null
+    searched.value = false
   }
 
-  return { searchInput, openGroups, listItems, detail, setListItems, setDetail, clearSearchInput, reset }
+  return { searchInput, openGroups, searched, setSearched, clearSearchInput, reset }
 })
 ```
 
 ### 6.3 入力条件はストアの Input をそのまま v-model に使う
 
-ストアに保持する入力条件は、**画面側で別の model を作らない**。`storeToRefs()` でストアの Input を取り出し、そのまま `v-model` に結び付ける（入力した瞬間にストアへ入る）。
+UI 用ストアに保持する入力条件は、**画面側で別の model を作らない**。`storeToRefs()` で UI 用ストアの Input を取り出し、そのまま `v-model` に結び付ける（入力した瞬間にストアへ入る）。
 
 ```ts
 // 画面ロジック（useXxxPage）（親）
-const store = useCustomerStore()
-const { searchInput } = storeToRefs(store)          // これが入力欄の model
+const ui = useCustomerUiStore()
+const { searchInput } = storeToRefs(ui)             // これが入力欄の model
 ```
 
 ```vue
@@ -628,10 +647,10 @@ const { searchInput } = storeToRefs(store)          // これが入力欄の mod
 
 ### 6.4 別機能へ移るときのクリア
 
-業務（機能）を離れるときに、その業務のストアを `reset()` する。
+業務（機能）を離れるときに、その業務のストア（レスポンス用・UI 用の両方）を `reset()` する。
 
 - 各ルートの `meta.feature` に業務名を書く（`'customer'` など）。読み取り・紐づけなどの共通画面は `meta.common: true` とし、業務を離れたとは見なさない。
-- 業務側は `registerFeatureReset('customer', () => useCustomerStore().reset())` を登録しておく（`features/<業務>/index.ts`）。
+- 業務側は `registerFeatureReset('customer', () => { useCustomerResponseStore().reset(); useCustomerUiStore().reset() })` を登録しておく（`features/<業務>/index.ts`）。
 - `router.beforeEach` で「移動前の業務」と「移動先の業務」が違えば、移動前の業務の reset を呼ぶ（共通画面への移動・共通画面からの戻りは除く）。
 - これで「Home に戻って別の業務を開いたら前の条件が消えている」「顧客業務の中で検索⇔一覧⇔詳細を行き来しても条件は残る」の両方を満たす。
 
@@ -649,7 +668,7 @@ router.beforeEach((to, from) => {
 
 ### 6.5 親子コンポーネントの受け渡し（ページと部品）
 
-- **値はページ（画面ロジック `useXxxPage()`）が持つ**。ページの値は 1 つのモデル（6.6）にまとめ、活性条件も親が管理する（データ層を分けた後、読み込んだデータはストアにあり、ページが `storeToRefs` で読んで部品に渡す）。
+- **値はページ（画面ロジック `useXxxPage()`）が持つ**。ページの値は 1 つのモデル（6.6）にまとめ、活性条件も親が管理する（データ層を分けた後、読み込んだデータはレスポンス用ストアにあり、ページが `computed` でモデル・View にして部品に渡す）。
 - **子・孫の値も親の `v-model` で管理する**。部品の階層は 2 段（ページ → 業務の部品 → UI 部品）までを目安にする（孫へは業務の部品が同じ値を `v-model` でそのまま渡すだけ。それ以上深くすると、途中の部品すべてに同じ v-model を書くことになる）。
 - 部品（`features/<業務>/components/` の業務の部品、`components/ui/` の UI 部品）には、親の値を **`v-model`（部品側は `defineModel`）** で渡し、部品の中で値を設定してもらう。部品は props を直接書き換えない（`defineModel` 経由で親の値が変わる）。
 - 部品は自分で値・判定ロジックを持たない。活性／表示の条件は親の `computed` で作って props で渡す。子の中で「この条件なら無効」のような判定をしない。
@@ -709,7 +728,7 @@ export interface CustomerDetailModel { customer: Customer | undefined; input: Cu
 | Vuetify ラッパー | `Base` + 役割（`components/ui/`） | `BaseButton.vue`, `BaseSelect.vue` |
 | 共通部品 | PascalCase、2 語以上（`components/ui/`） | `CardList.vue` |
 | 共通 composable | `use` + 機能（`shared/<機能>/`） | `useNotify.ts` |
-| ストア | `use<業務>Store` / id は業務名 | `useCustomerStore` / `'customer'` |
+| ストア | レスポンス用 `use<業務>ResponseStore`（`responseStore.ts`、id `'<業務>-response'`）／ UI 用 `use<業務>UiStore`（`uiStore.ts`、id `'<業務>-ui'`） | `useCustomerResponseStore` / `'customer-response'` |
 | ルート name | `<業務>-<画面種別>`（kebab-case） | `customer-search` |
 | URL | 業務名は kebab-case 英小文字 | `/customer/search` |
 | ページのモデル | `<業務><画面>Model`（`features/<業務>/types.ts`。6.6） | `CustomerSearchModel`, `CustomerDetailModel` |
@@ -849,7 +868,7 @@ const model = defineModel<T | null>()
 - 1 グループは**4 項目まで**を目安にする。4 項目以下の検索画面はグループ化しない（アコーディオンを出さない）。
 - 最初のグループ（よく使う条件）は**初期状態で開く**。2 つ目以降は閉じておく。複数のグループを同時に開いてよい。
 - 閉じているグループに入力済みの条件があるときは、見出しに「**2 件入力中**」のように件数を出す（隠れた条件で絞り込まれていることに気づけるように）。
-- どのグループを開いているかはストアに持ち、一覧から戻ってきたときも同じ開閉状態にする。
+- どのグループを開いているかは UI 用ストアに持ち、一覧から戻ってきたときも同じ開閉状態にする。
 - 「クリア」は閉じているグループも含めて全条件を消す。
 - 閉じたグループの入力欄も入力チェックの対象にする（`eager` を付けて描画しておく）。チェックで NG があったら、そのグループを開いて知らせる。
 
@@ -865,8 +884,8 @@ export const conditionGroups = [
   { value: 'detail', title: '詳細条件', keys: ['activeOnly', 'lastVisitFrom', 'lastVisitTo', 'staff'] },
 ] as const satisfies readonly { value: string; title: string; keys: readonly (keyof CustomerSearchInput)[] }[]
 
-// 開いているグループ（ストアに持つ。初期値は最初のグループだけ）
-const { openGroups } = storeToRefs(store)          // ストアの state（初期値 ['basic']）
+// 開いているグループ（UI 用ストアに持つ。初期値は最初のグループだけ）
+const { openGroups } = storeToRefs(ui)             // UI 用ストアの state（初期値 ['basic']）
 
 // グループごとの入力済み件数（閉じた見出しに出す）
 const filledCounts = computed(() =>
@@ -935,7 +954,8 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
 import type { GetCustomersParams } from '@/api/client/model'
-import { useCustomerStore } from '../store'
+import { useCustomerResponseStore } from '../responseStore'
+import { useCustomerUiStore } from '../uiStore'
 import { searchCustomers } from '../api'
 import type { CustomerSearchInput } from '../types'
 import { rules } from '@/shared/rules'
@@ -953,8 +973,9 @@ function toCustomersParams(cond: CustomerSearchInput): GetCustomersParams {
 export function useCustomerSearchPage() {
   // 1. 依存
   const router = useRouter()
-  const store = useCustomerStore()
-  const { searchInput: condition, openGroups } = storeToRefs(store)   // 入力条件はストアの Input をそのまま使う
+  const responses = useCustomerResponseStore()
+  const ui = useCustomerUiStore()
+  const { searchInput: condition, openGroups } = storeToRefs(ui)      // 入力条件は UI 用ストアの Input をそのまま使う
   const loading = ref(false)
 
   // 2. 状態
@@ -963,7 +984,7 @@ export function useCustomerSearchPage() {
 
   // 4. 関数
   function onClear() {
-    store.clearSearchInput()
+    ui.clearSearchInput()
   }
 
   async function onSearch() {
@@ -973,7 +994,8 @@ export function useCustomerSearchPage() {
     const result = await searchCustomers(toCustomersParams(condition.value)) // Input → リクエストの変換は画面ロジック
     loading.value = false
     if (!result.ok) return
-    store.setListItems(result.data.items)                                   // レスポンスのままストアにセット
+    responses.setListItems(result.data.items)                               // レスポンスのままレスポンス用ストアにセット
+    ui.setSearched(true)
     router.push({ name: 'customer-list' })
   }
 
@@ -1074,15 +1096,17 @@ const { rows, fields, onSelect } = useCustomerListPage()
 
 ```ts
 // src/features/customer/composables/useCustomerListPage.ts
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { storeToRefs } from 'pinia'
-import { useCustomerStore } from '../store'
+import { useCustomerResponseStore } from '../responseStore'
+import { toListItemView } from '../converters'
 import { customerListFields } from '../listFields'
 import type { CustomerListItemView } from '../types'
 
 export function useCustomerListPage() {
   const router = useRouter()
-  const { listItems: rows } = storeToRefs(useCustomerStore())
+  const responses = useCustomerResponseStore()
+  const rows = computed(() => responses.listItems.map(toListItemView))      // レスポンス → 一覧カードの View
 
   function onSelect(item: CustomerListItemView) {
     router.push({ name: 'customer-detail', params: { id: item.id } })
@@ -1134,7 +1158,7 @@ export function useCustomerListPage() {
 ### 11.2 保存・キャンセルと離脱のルール
 
 - **編集開始**: 「編集」を押した時点の View から Input を作り（`createCustomerDetailInput(view)`）、編集開始時の値として控えておく。
-- **保存**: `v-form` の `validate()` → 業務 API（`updateCustomer`、`callApi` 経由）→ 成功したら `BaseSnackbar` で「保存しました」を出し、ストアの詳細（レスポンス）を更新して**表示モードに戻る**。失敗時は `callApi` がエラーを通知し、入力を残して編集モードのまま。
+- **保存**: `v-form` の `validate()` → 業務 API（`updateCustomer`、`callApi` 経由）→ 成功したら `BaseSnackbar` で「保存しました」を出し、レスポンス用ストアの詳細を更新して**表示モードに戻る**。失敗時は `callApi` がエラーを通知し、入力を残して編集モードのまま。
 - **キャンセル**: 変更がなければすぐ表示モードへ。変更があれば `BaseConfirmDialog`「変更を破棄しますか？」で確認し、破棄なら表示モードへ。
 - **変更の検知**: 編集開始時の Input と現在の Input を比べて `isDirty` を `computed` で持つ。変更がないときは「保存」「元に戻す」を `disabled` にする。
 - **離脱の確認**: 編集モードで変更があるまま、ヘッダーの戻る・端末の戻るで画面を離れようとしたら、同じ確認ダイアログを出す（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。
@@ -1149,13 +1173,13 @@ import type { VForm } from 'vuetify/components'
 import { useLeaveGuard } from '@/shared/navigation/useLeaveGuard'
 import { useConfirm } from '@/shared/notify/useConfirm'
 import { useNotify } from '@/shared/notify/useNotify'
-import { useCustomerStore } from '../store'
+import { useCustomerResponseStore } from '../responseStore'
 import { getCustomerDetail, saveCustomerDetail } from '../api'
 import { toDetailView, toUpdateParams } from '../converters'          // 一覧と共通の変換は converters.ts（5.3）
 import { createCustomerDetailInput, type CustomerDetailInput } from '../types'
 
 export function useCustomerDetailPage(props: { id: string }) {
-  const store = useCustomerStore()
+  const store = useCustomerResponseStore()          // 詳細のレスポンスを置く（編集中の値は ref で持つ）
   const confirm = useConfirm()                      // BaseConfirmDialog を開いて結果を返す
   const notify = useNotify()                        // BaseSnackbar で通知
 
@@ -1659,7 +1683,7 @@ public class MainActivity extends BridgeActivity {
 - 業務 API は業務に 1 つ（大きくなったら分割）。同じ業務の複数の画面（検索・一覧・詳細）から同じ関数を呼ぶ。画面が 1 つしかない業務でも置く。1 回呼ぶだけの操作では `callApi` で包むだけの薄い関数になるが、それでよい（ページから通信用メソッドを直接呼ばないための入口）。
 - 別の業務の業務 API が同じエンドポイントを呼ぶのはかまわない（通信そのものは通信用メソッド 1 つにまとまっている）。
 - 業務共通の通信ロジック **`callApi()`** は、ローディング表示・エラー通知・結果の型（`{ ok, data }` / `{ ok, error }`）を全業務でそろえる。
-- 業務 API の結果は、**ページロジックがそのまま業務ストアに入れ**、ストアのレスポンスから自分のモデル・View に変換する（5.3・6.2）。
+- 業務 API の結果は、**ページロジックがそのままレスポンス用ストアに入れ**、ストアのレスポンスから自分のモデル・View に変換する（5.3・6.2）。
 - 通信用メソッドは **orval で自動生成する**。このプロジェクトではまだ orval を導入せず、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
 
 ### 13.2 呼び出しの層
@@ -1667,7 +1691,8 @@ public class MainActivity extends BridgeActivity {
 ```
 画面ロジック（composables/useXxxPage.ts）       … 入力チェック・活性判定・遷移。Input → リクエスト、
   │                                                ストアのレスポンス → モデル／View の変換（共通の変換は converters.ts）
-  ├─ 業務ストア（features/<業務>/store.ts）      … レスポンスを通信用の型のまま置くだけ（getter／setter）
+  ├─ レスポンス用ストア（responseStore.ts）      … レスポンスを通信用の型のまま置くだけ（getter／setter）
+  ├─ UI 用ストア（uiStore.ts）                  … 画面をまたいで残す UI の状態（検索条件など）
   ↓
 業務 API（features/<業務>/api.ts）              … 通信用メソッドを callApi で包んで呼ぶ、複数の呼び出しのまとめ。変換しない
   ↓ callApi(() => 通信用メソッド(...))
@@ -1678,9 +1703,10 @@ public class MainActivity extends BridgeActivity {
 
 | 層 | import してよいもの |
 | --- | --- |
-| 画面ロジック（`useXxxPage()`）| 業務ストア、業務 API、`converters.ts`、`types.ts`、通信用の型（`import type` だけ） |
+| 画面ロジック（`useXxxPage()`）| レスポンス用・UI 用ストア、業務 API、`converters.ts`、`types.ts`、通信用の型（`import type` だけ） |
 | `converters.ts` | `types.ts`、通信用の型（`import type` だけ）。純粋な関数だけで、通信・ストアは触らない |
-| 業務ストア | `types.ts`、通信用の型（`import type` だけ）。業務 API も通信も呼ばない |
+| レスポンス用ストア | 通信用の型（`import type` だけ）。業務 API も通信も呼ばない |
+| UI 用ストア | `types.ts`（Input と初期値関数）。業務 API も通信も呼ばない |
 | 業務 API | `callApi`、通信用メソッド、通信用の型 |
 | `callApi` | 通信用メソッドには依存しない（全業務共通） |
 
@@ -1795,8 +1821,8 @@ export function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 ```ts
 // 一覧画面のロジック（抜粋）: ストアのレスポンスから表示を computed で作る
-const store = useCustomerStore()
-const rows = computed(() => store.listItems.map(toListItemView))
+const responses = useCustomerResponseStore()
+const rows = computed(() => responses.listItems.map(toListItemView))
 ```
 
 - 画面の型（`XxxInput` / `XxxView`、`features/<業務>/types.ts`）と通信用の型（`api/client/model.ts`）は分ける。通信用の型が変わっても、直すのは変換（ページロジック・`converters.ts`）だけで、テンプレートと部品は直さずに済む（5.3）。
@@ -1857,7 +1883,8 @@ const rows = computed(() => store.listItems.map(toListItemView))
 決定（2026-12-22 確認）:
 
 - 通信は「ページ（`useXxxPage()`）→ 業務 API（`features/<業務>/api.ts`）→ 通信用メソッド（orval の生成クライアント）」の 3 段にする。ページから生成クライアントを直接呼ばない。業務 API は `callApi` で包んで呼ぶ・複数の呼び出しをまとめるだけで、型の変換はしない（13 章）。
-- 業務 API の結果は、ページロジックが通信用の型のまま業務ストアに入れる。データの変換（Input → リクエスト、ストアのレスポンス → ページのモデル／View）は各ページの画面ロジックで行い、同じ業務の複数の画面で使う変換は `features/<業務>/converters.ts` にまとめる（5.3・6.1・6.2）。
+- 業務 API の結果は、ページロジックが通信用の型のままレスポンス用ストアに入れる。データの変換（Input → リクエスト、ストアのレスポンス → ページのモデル／View）は各ページの画面ロジックで行い、同じ業務の複数の画面で使う変換は `features/<業務>/converters.ts` にまとめる（5.3・6.1・6.2）。
+- 業務のストアは**レスポンス用（`responseStore.ts`）と UI 用（`uiStore.ts`）の 2 つ**に分ける。レスポンス用は業務 API の結果を通信用の型のまま、UI 用は画面をまたいで残す UI の状態（検索条件・アコーディオンの開閉など）を持つ。その画面だけの一時的な状態は `useXxxPage()` の `ref`（6.2）。
 
 未決:
 
@@ -1932,7 +1959,7 @@ const rows = computed(() => store.listItems.map(toListItemView))
  * ```ts
  * const result = await searchCustomers(toCustomersParams(condition.value))
  * if (!result.ok) return
- * store.setListItems(result.data.items)
+ * responses.setListItems(result.data.items)
  * ```
  */
 export async function searchCustomers(params: GetCustomersParams): Promise<ApiResult<CustomerListResponse>> {
