@@ -6,16 +6,14 @@
 
 **関係する関数**
 - `useLinkPage().onSave`（`src/features/link/composables/useLinkPage.ts`）
-- 顧客の `save` = `linkCustomerTags()`（`src/features/customer/api.ts`）→ `linkCustomerTags`（`src/api/client/customer.ts`。import 名は `postCustomerTags`）
+- 顧客の `save` = `saveCustomerLink()`（`src/features/customer/link.ts`。PoC なので保存先はなく、成功だけ返す）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant PF as フッター
   participant L as 画面ロジック<br>useLinkPage()
-  participant A as 業務API<br>linkCustomerTags
-  participant C as callApi
-  participant M as 通信メソッド<br>postCustomerTags
+  participant A as 顧客の save<br>saveCustomerLink
   participant N as 通知<br>notifyStore
   participant R as ルーター
 
@@ -26,11 +24,7 @@ sequenceDiagram
   end
   L->>L: saving = true（登録がローディング、読み取りに戻るは無効）
   L->>A: handler.save(idValue.trim(), items)
-  A->>C: callApi(() => postCustomerTags(id, { tags: items の mode・value }))
-  C->>M: postCustomerTags(id, body)
-  M-->>C: 成功
-  C-->>A: { ok: true }
-  A-->>L: { ok: true }
+  A-->>L: { ok: true }（PoC。保存先はまだない）
   L->>L: saving = false
   L->>N: success('紐づけました')
   L->>L: finished = true
@@ -40,4 +34,4 @@ sequenceDiagram
 ```
 
 **例外・分岐**
-- 通信エラー: `callApi` が通知し（[共通: 通信](../common/call-api.md)）、`saving = false` で画面に留まる（入力も一覧も残る）。
+- 失敗（データ層を分けて通信にした後）: `callApi` が通知し（[共通: 通信](../common/call-api.md)）、`saving = false` で画面に留まる（入力も一覧も残る）。

@@ -1,55 +1,67 @@
 /**
  * MainHeader（全画面共通のヘッダー。方針書 4 章）の画面ロジック。型は ../types.ts。
  *
+ * 他のプロジェクトへそのまま持っていけるように、vue と vue-router だけを使う（このプロジェクトのストアや関数は呼ばない）。
+ * 受け側のプロジェクトに必要なのは、ルート名 `home` のホーム画面だけ（戻る先がないときに使う）。
+ *
  * @packageDocumentation
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useApiStatus } from '@/shared/api/useApiStatus'
-import { useNotify } from '@/shared/notify/useNotify'
 import type { MainHeaderProps } from '../types'
 
+/** 戻る先が分からないときに開く画面のルート名 */
+const HOME_ROUTE = 'home'
+
 /**
- * MainHeader のロジック。タイトル・進捗バーの表示と、「戻る」の動きを決める。
+ * MainHeader のロジック。タイトルの表示、「戻る」の動き、ヘルプダイアログの開閉を決める。
  *
- * @param props - MainHeader の props（MainLayout から受け取ったタイトル・戻るボタンの有無・ローディング）
+ * @param props - MainHeader の props（タイトル・戻るボタンの有無・ローディング）
  * @returns 表示に使う値と操作。
  * - `pageTitle` … ヘッダーのタイトル（props.title → route.meta.title → 空文字 の順）
- * - `busy` … 進捗バーを出すか（props.loading または通信中）
+ * - `helpOpen` … ヘルプダイアログを開いているか（MainHeader の中のダイアログの v-model）
  * - `goBack()` … 戻る。履歴があれば 1 つ戻り、なければ `meta.parent` の画面へ、それもなければホームへ
  *   （URL を直接開いた・再読み込みしたときでもアプリの外へ出ないようにするため）
- * - `onHelp()` … ヘルプボタン。この画面のヘルプをダイアログで出す（内容は未定のため、今はページ名と「準備中」だけ）
+ * - `onHelp()` … ヘルプボタン。ヘルプダイアログを開く（内容は未定のため、今はページ名と「準備中」だけ）
+ * - `onHelpClose()` … ヘルプダイアログの OK。ダイアログを閉じる
  */
 export function useMainHeader(props: MainHeaderProps) {
   // 1. 依存
   const route = useRoute()
   const router = useRouter()
-  const apiStatus = useApiStatus()
-  const notify = useNotify()
+
+  // 2. 状態
+  /** ヘルプダイアログを開いているか */
+  const helpOpen = ref(false)
 
   // 3. 算出
-  /** ヘッダーのタイトル（props.title → route.meta.title → 空文字 の順） */
-  const pageTitle = computed(() => props.title ?? route.meta.title ?? '')
-  /** 進捗バーを出すか（props.loading または callApi の通信中） */
-  const busy = computed(() => props.loading || apiStatus.busy)
+  /** ヘッダーのタイトル（props.title → route.meta.title → 空文字 の順。meta の型を決めていないプロジェクトでも動くよう文字列か確かめる） */
+  const pageTitle = computed(() => {
+    const metaTitle = route.meta.title
+    return props.title ?? (typeof metaTitle === 'string' ? metaTitle : '')
+  })
 
   // 4. 関数
   /** 戻る: 履歴があれば 1 つ戻り、なければ meta.parent の画面へ、それもなければホームへ */
   function goBack() {
+    const parent = route.meta.parent
     if (window.history.state?.back) {
       router.back()
-    } else if (route.meta.parent) {
-      router.push({ name: route.meta.parent })
     } else {
-      router.push({ name: 'home' })
+      router.push({ name: typeof parent === 'string' ? parent : HOME_ROUTE })
     }
   }
 
-  /** ヘルプ: この画面のヘルプをダイアログで出す（PDF 表示などの中身は未定。今は仮の文言だけ） */
+  /** ヘルプ: ヘルプダイアログを開く（PDF 表示などの中身は未定） */
   function onHelp() {
-    void notify.alert(`「${pageTitle.value}」のヘルプは準備中です。`, 'ヘルプ')
+    helpOpen.value = true
+  }
+
+  /** ヘルプを閉じる: ダイアログの OK で閉じる */
+  function onHelpClose() {
+    helpOpen.value = false
   }
 
   // 6. return
-  return { pageTitle, busy, goBack, onHelp }
+  return { pageTitle, helpOpen, goBack, onHelp, onHelpClose }
 }

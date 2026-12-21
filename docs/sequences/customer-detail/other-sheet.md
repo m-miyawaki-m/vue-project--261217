@@ -2,7 +2,7 @@
 
 **概要**: 「その他」でボトムシートを開き、「来店履歴を見る」「地図で見る」を選ぶ。どちらも今は「準備中です」を知らせるだけ。
 
-**前提**: 表示モードで詳細を取得済み（未取得なら無効）。
+**前提**: 表示モードで顧客が見つかっている（見つからなければ無効）。
 
 **関係する部品・関数**
 - `FooterSheet` / `SheetItem`（`useFooterSheet()` / `useSheetItem()`。`src/layouts/MainLayout/composables/useFooterSheet.ts`）
@@ -14,7 +14,7 @@ sequenceDiagram
   participant F as フッター<br>FooterSheet
   participant S as シートの行<br>SheetItem
   participant L as 画面ロジック<br>useCustomerDetailPage()
-  participant N as 通知<br>notifyStore
+  participant N as BaseSnackbar<br>（ページに置いたもの）
 
   U->>F: 「その他」を押す
   F->>F: open = true
@@ -23,7 +23,7 @@ sequenceDiagram
     U->>S: 行を押す
     S->>F: close()（open = false）
     S->>L: @click → onNotReady()
-    L->>N: info('準備中です')
+    L->>N: showMessage('準備中です')
     N-->>U: スナックバー
   else シートの外を押す
     F-->>U: シートが閉じる（何もしない）

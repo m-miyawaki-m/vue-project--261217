@@ -6,7 +6,7 @@
 
 **関係する関数**
 - `installFeatureReset()` の `beforeEach`、`resetFeature()`（`src/router/featureReset.ts`）
-- `useCustomerStore().reset`（`src/features/customer/store.ts`）
+- 業務のストアの `reset`（今は登録している業務がない。顧客は PoC でストアを持たないため。データ層を分けたら業務の `index.ts` で登録する）
 
 ```mermaid
 sequenceDiagram

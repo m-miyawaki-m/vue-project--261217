@@ -1,6 +1,6 @@
 # 共通: 通信（callApi）と通信エラーの通知
 
-**概要**: 業務API は通信メソッドを `callApi()` で包んで呼ぶ。`callApi` は通信中の数を数え（ヘッダーの進捗バー）、失敗したら利用者に知らせて `{ ok: false }` を返す。例外は投げない。
+**概要**: 業務API は通信メソッドを `callApi()` で包んで呼ぶ。`callApi` は通信中の数を数え（`useApiStatus().busy`。ヘッダーの進捗バーに出すときはページが `<MainHeader :loading="…" />` に渡す）、失敗したら利用者に知らせて `{ ok: false }` を返す。例外は投げない。
 
 **前提**: 画面ロジックは業務API だけを呼ぶ（画面から `callApi`・通信メソッドを直接呼ばない。方針書 13 章）。
 
@@ -8,7 +8,6 @@
 - `callApi()`（`src/shared/api/callApi.ts`）
 - `useApiStatus` の `begin` / `end` / `notifyError` / `busy`（`src/shared/api/useApiStatus.ts`）
 - `ApiError.from` / `isSevere`、`toUserMessage()`（`src/shared/api/ApiError.ts`）
-- `useMainLayout().busy`（`src/layouts/MainLayout/composables/useMainHeader.ts`。進捗バー）
 
 ```mermaid
 sequenceDiagram
@@ -17,11 +16,11 @@ sequenceDiagram
   participant St as useApiStatus
   participant M as 通信メソッド<br>api/client
   participant N as 通知<br>notifyStore
-  participant PL as MainLayout
+  participant PL as ページ<br>MainHeader :loading
 
   A->>C: callApi(() => 通信メソッド(...), options)
   C->>St: begin()（running + 1）
-  St-->>PL: busy = true → 進捗バーを表示
+  St-->>PL: busy = true（ページが loading に渡せば進捗バー）
   C->>M: request()
   alt 成功
     M-->>C: { data, status: 200 }

@@ -8,7 +8,7 @@
  * @example
  * <BaseSelect v-model="condition.area" label="地区" :options="areas" clearable />
  */
-import type { SelectOption } from '@/shared/types'
+import type { SelectOption } from './types'
 
 defineProps<{
   /** 選択肢（title=表示文言 / value=選んだときの値） */

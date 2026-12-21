@@ -1,32 +1,15 @@
 # 顧客詳細: 「編集」
 
-**概要**: 表示中の値を入力欄の初期値（`input`）と比較用の元の値（`original`）にコピーし、編集モードにする。画面遷移はしない。
-
-**前提**: 表示モードで、詳細（`view`）を取得済み（未取得ならボタンは無効）。
-
-**関係する関数**
-- `useCustomerDetailPage().onEdit`、算出 `isEditing` / `title`（ページは `isEditing` で `#footer` を編集用に入れ替える）
-- `createCustomerDetailInput()`（`src/features/customer/types.ts`）
+**概要**: 表示中の顧客をコピーして `model.input` に入れる。`input` があると編集モード（タイトル「顧客詳細（編集中）」、変更できる項目が CustomerEditForm の入力欄になり、フッターがキャンセル／保存に替わる）。
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター
   participant L as 画面ロジック<br>useCustomerDetailPage()
-  participant V as 画面<br>customer/pages/detail
+  participant E as 子の部品<br>CustomerEditForm
 
-  U->>PF: 「編集」を押す
-  PF->>L: onEdit()
-  alt view が null
-    L-->>PF: return
-  else 取得済み
-    L->>L: original = createCustomerDetailInput(view)
-    L->>L: input = createCustomerDetailInput(view)
-    L->>L: mode = 'edit'
-    L-->>V: isEditing = true
-    V-->>U: タイトル「顧客詳細（編集中）」、変更できる項目が入力欄に<br>フッターがキャンセル／元に戻す（無効）／保存（無効）に
-  end
+  U->>L: フッター「編集」→ onEdit()
+  L->>L: model.input = { ...model.customer }
+  L->>E: v-model="model.input"
+  E-->>U: 状態・次回訪問日・対応メモ・通知の入力欄
 ```
-
-**例外・分岐**
-- 入力を変えると `isDirty`（`input` と `original` の JSON 比較）が true になり、「元に戻す」「保存」が押せるようになる。

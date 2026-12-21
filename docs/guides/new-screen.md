@@ -25,6 +25,24 @@
 
 Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う（9 章）。
 
+### 0.1 今は PoC：まずは顧客業務と同じ形で作る（方針書 2.1・2.2・6.6）
+
+いまはワイヤーフレームの代わりの PoC 段階。新しい業務は **`src/features/customer/` をコピーして**、次の形で作る（2 章以降のストア・業務 API・通信を使う手順は、データ層を分けた後に使う）。
+
+| ファイル | 中身 |
+| --- | --- |
+| `types.ts` | 共通の型（1 件の型・検索条件）と、ページごとのモデル `<業務><画面>Model` |
+| `sampleData.ts` | 見本データと選択肢（べた書き） |
+| `condition.ts` | 検索条件の初期値・URL のクエリとの変換・絞り込み |
+| `composables/useXxxPage.ts` | モデルを 1 つ `ref`（一覧は `computed`）で持ち、フッターから呼ぶ関数だけ書く |
+| `components/` | 子の部品。モデルの一部を `defineModel` で受け、項目ごとに `Base〜` へ v-model |
+| `pages/<画面>/index.vue` | `MainLayout` の `#header`・main・`#footer` に部品を置くだけ |
+| `routes.ts` | ルートの配列（`meta.title`・`meta.parent`） |
+
+- ページ間は小さな型だけ: 検索 → 一覧は条件をクエリで、一覧 → 詳細は ID を URL で渡す。
+- 持ち出せるように、`pages`・`components`・`composables`・`types.ts`・`condition.ts`・`sampleData.ts`・`routes.ts` では **vue・vue-router・vuetify・`@/layouts/`・`@/components/ui/` だけ**を import する（`@/shared/` の useNotify などは使わない。通知はページに `BaseSnackbar` を置いて v-model で出す）。`npm run check:portable` で確かめる。対象の業務は `scripts/check-portable.mjs` の一覧に足す。
+- 入力チェック・離脱確認・通信は PoC では作らない。
+
 ---
 
 ## 1. 全体の流れと層
@@ -45,7 +63,7 @@ Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う�
 | 画面の表示の型 | `features/<業務>/types.ts` | `OrderListItemView` `OrderDetailView` |
 | 通信用の型 | `api/client/model.ts` | `OrderDto` `GetOrdersParams` `OrderListResponse` |
 | ルート name / URL | `features/<業務>/routes.ts` | `order-search` / `/order/search` |
-| 画面の部分部品 | その画面のフォルダ内 | `features/customer/detail/CustomerDetailItem.vue` |
+| 業務の部品 | `features/<業務>/components/` | `features/customer/components/CustomerDetailItem.vue` |
 
 `features/A` から `features/B` を import しない。2 つ以上の業務で使うものは `components/ui/`・`shared/` に置き、PR に「共通部品の追加」と書く。
 
@@ -128,7 +146,7 @@ URL のパラメータ（`/order/:orderNo`）は `props: true` にして、画�
 
 ## 3. ケース B: 既存の業務に画面を足す
 
-例: 顧客業務に「来店履歴」画面（`/customer/:id/visits`）を足す場合。
+例: 顧客業務に「来店履歴」画面（`/customer/:id/visits`）を足す場合（データ層を分けた後の手順。PoC の間は 0.1 のとおり見本データ・モデルで作る）。
 
 1. **型**: `features/customer/types.ts` に表示の型（`CustomerVisitView` など）を足す。入力があれば `CustomerVisitInput` と `createCustomerVisitInput()` も
 2. **通信**: `api/client/model.ts` に通信用の型、`api/client/customer.ts` に通信用メソッド（モック）を足す
@@ -264,7 +282,7 @@ export async function getOrder(orderNo: string) {
  *
  * @packageDocumentation
  */
-import type { SelectOption } from '@/shared/types'
+import type { SelectOption } from '@/components/ui/types'
 
 /** 画面用入力インターフェース: 受注検索画面の入力項目 */
 export interface OrderSearchInput {
@@ -989,9 +1007,9 @@ const { title, saving, onSave } = useXxxPage(props)
 
 ### 5.3 検索画面: 条件が 5 項目以上ならアコーディオン（方針書 9.1）
 
-4 項目以下は 4.8 のように並べるだけ。5 項目以上は 4 項目ずつグループに分け、`BaseAccordion` / `BaseAccordionPanel` で開閉する。開閉状態はストア（`openGroups`）に持つ。実例は `src/features/customer/composables/useCustomerSearchPage.ts` と `src/features/customer/pages/search/index.vue`（`conditionGroups`・`filledCounts`・入力チェック NG のグループを開く `openErrorGroups`）をそのまま写す。
+4 項目以下は 4.8 のように並べるだけ。5 項目以上は 4 項目ずつグループに分け、`BaseAccordion` / `BaseAccordionPanel` で開閉する。開閉状態はページのモデル（`openGroups`）に持つ。実例は `src/features/customer/components/CustomerConditionForm.vue`（PoC。入力済み件数・入力チェック NG のグループを開く処理はまだない）。
 
-選択肢をマスタから取るときは、業務 API にマスタ取得（キャッシュ付き）を置き、画面の `onMounted` で「ストアになければ取得」する（`getCustomerOptions` と `loadOptions` が例）。
+選択肢は PoC では `sampleData.ts` にべた書きする。データ層を分けた後は、業務 API にマスタ取得（キャッシュ付き）を置き、画面の `onMounted` で「ストアになければ取得」する。
 
 ### 5.4 一覧画面（CardList。方針書 10 章）
 
@@ -1001,7 +1019,7 @@ const { title, saving, onSave } = useXxxPage(props)
 
 ### 5.5 詳細画面: 表示モード⇔編集モード（方針書 11 章）
 
-編集できる詳細は、画面遷移せず 1 画面でモードを切り替える。実例は `src/features/customer/composables/useCustomerDetailPage.ts`。要点だけ:
+編集できる詳細は、画面遷移せず 1 画面でモードを切り替える。PoC の実例は `src/features/customer/composables/useCustomerDetailPage.ts`（`model.input` があれば編集モード、キャンセル／保存のみ）。データ層を分けた後は次の形にする:
 
 - 状態: `mode`（`'view' | 'edit'`）、`input`（編集中の値）、`original`（編集開始時の値）。**編集中の値はストアに入れない**（保存に成功した詳細だけ `store.setDetail()`）
 - 編集開始: `create<業務>DetailInput(view)` で `input` と `original` を作る
@@ -1058,7 +1076,7 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 | 通信エラー | 何もしない（`callApi` が通知する）。独自に扱うときだけ `callApi(..., { notify: false })` |
 | 入力チェック | `import { rules, type Rule } from '@/shared/rules'` → `[rules.required(), rules.maxLength(20)]`。ほかに `minLength` `digits` `numeric` `alphanumeric` `katakana` `phone` `email` `date` `range` |
 
-ダイアログ・スナックバーは `App.vue` の `AppNotifier` が出すので、画面に `BaseConfirmDialog` などを置かない。
+ダイアログ・スナックバーは `App.vue` の `AppNotifier`（`src/shared/notify/`）が出す。ただし持ち出し用の PoC 画面（0.1）は `useNotify` を使わず、ページに `BaseSnackbar` を置いて v-model で出す。
 
 ### 5.9 部品が足りないとき
 

@@ -29,7 +29,7 @@ export interface MainHeaderProps {
    */
   showHelp?: boolean
   /**
-   * true でヘッダー下に進捗バー（callApi の通信中も自動で出る）
+   * true でヘッダー下に進捗バー（通信中・読み込み中はページが渡す）
    *
    * @defaultValue false
    */
