@@ -21,7 +21,7 @@ sequenceDiagram
   R->>V: CustomerListPage を表示
   V->>L: useCustomerListPage()
   L->>S: storeToRefs → listItems（rows）・searched
-  L-->>V: { rows, searched, fields, footerItems, onSelect }
+  L-->>V: { rows, searched, fields, onSelect }
   alt searched = false（未検索）
     V-->>U: 「検索画面で条件を指定して検索してください」
   else 検索済み

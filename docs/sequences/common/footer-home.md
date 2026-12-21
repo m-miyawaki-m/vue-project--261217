@@ -1,17 +1,17 @@
 # 共通: フッターの「ホーム」
 
-**概要**: 一覧・詳細・検索のフッター左端の「ホーム」（`homeItem`）。kind = nav で Home へ移る。
+**概要**: 一覧・詳細・検索のフッター左端の「ホーム」（`FooterHome`）。押すと Home へ移る。
 
-**前提**: 画面の `footerItems` に `homeItem`（`src/layouts/MainLayout/footerPresets.ts`）が入っている。
+**前提**: ページの `#footer` に `<FooterHome />`（`src/layouts/MainLayout/FooterHome.vue`）を置いている。
 
 **関係する関数**
-- `homeItem`（`src/layouts/MainLayout/footerPresets.ts`）、`useMainFooter().onItemClick`
+- `FooterHome`（中身は `FooterNav` の `to: { name: 'home' }`。v-btn の `to` で遷移）
 - `installFeatureReset` の `beforeEach`（`src/router/featureReset.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>useMainFooter()
+  participant PF as フッター<br>FooterHome
   participant R as ルーター
   participant FR as featureReset<br>beforeEach
   participant S as 業務のストア

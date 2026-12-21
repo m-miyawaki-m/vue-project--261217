@@ -10,16 +10,25 @@ import BaseButtonToggle from '@/components/ui/BaseButtonToggle.vue'
 import BaseIconButton from '@/components/ui/BaseIconButton.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
+import FooterAction from '@/layouts/MainLayout/FooterAction.vue'
+import FooterSheet from '@/layouts/MainLayout/FooterSheet.vue'
+import SheetItem from '@/layouts/MainLayout/SheetItem.vue'
 import { useScanPage } from '../composables/useScanPage'
 
 const {
   title, mode, modeOptions, showModeToggle, items, busy, countText, deviceLabel, deviceError,
-  rfidRunning, editingIndex, footerItems, scanItemKind, onRemove, onRowClick, onEditDone,
+  rfidRunning, editingIndex, scanning, scanButton, isLink, canConfirm, showPower, powerTitle, powerOptions,
+  scanItemKind, onRemove, onRowClick, onEditDone, onCancel, onScan, onConfirm, onPower,
 } = useScanPage()
 </script>
 
 <template>
-  <MainLayout :title="title" :footer-items="footerItems">
+  <MainLayout>
+    <template #header>
+      <MainHeader :title="title" />
+    </template>
+
     <BaseButtonToggle v-if="showModeToggle" v-model="mode" :options="modeOptions" :disabled="busy" class="mb-4" />
 
     <div :class="rfidRunning ? 'text-h5 text-primary mb-1' : 'text-subtitle-1 mb-1'">{{ countText }}</div>
@@ -49,5 +58,23 @@ const {
         </v-list-item>
       </template>
     </v-list>
+
+    <template #footer>
+      <FooterAction icon="mdi-close" label="キャンセル" @click="onCancel" />
+      <FooterAction
+        :icon="scanButton.icon"
+        :label="scanButton.label"
+        primary
+        :loading="scanning"
+        :disabled="scanning || !!deviceError"
+        @click="onScan"
+      />
+      <FooterAction v-if="isLink" icon="mdi-link-variant" label="紐づけへ" :disabled="!canConfirm" @click="onConfirm" />
+      <FooterAction v-else icon="mdi-check" label="確定" :disabled="!canConfirm" @click="onConfirm" />
+      <!-- 出力の設定は、呼び出し元が初期値を渡した業務の RFID モードだけ（方針書 12.6） -->
+      <FooterSheet v-if="showPower" icon="mdi-dots-horizontal" label="その他" :title="powerTitle" :disabled="rfidRunning">
+        <SheetItem v-for="p in powerOptions" :key="p.value" :icon="p.icon" :label="p.label" @click="onPower(p.value)" />
+      </FooterSheet>
+    </template>
   </MainLayout>
 </template>

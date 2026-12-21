@@ -5,13 +5,12 @@
 **前提**: 一覧を表示中。
 
 **関係する関数**
-- `useCustomerListPage()` の `footerItems`（`{ kind: 'nav', to: { name: 'customer-search' } }`）
-- `useMainFooter().onItemClick`（[共通: フッター](../common/footer-item.md)）
+- 一覧ページの `#footer` の `<FooterNav … :to="{ name: 'customer-search' }" />`（[共通: フッター](../common/footer-item.md)）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>useMainFooter()
+  participant PF as フッター<br>FooterNav
   participant R as ルーター
   participant FR as featureReset<br>beforeEach
   participant V as 検索画面

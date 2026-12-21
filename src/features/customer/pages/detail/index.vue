@@ -6,6 +6,12 @@
  * 編集モードのときだけ入力欄になる（並び順は同じ）。ロジックは composables/useCustomerDetailPage.ts（useCustomerDetailPage）。
  */
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
+import FooterHome from '@/layouts/MainLayout/FooterHome.vue'
+import FooterNav from '@/layouts/MainLayout/FooterNav.vue'
+import FooterAction from '@/layouts/MainLayout/FooterAction.vue'
+import FooterSheet from '@/layouts/MainLayout/FooterSheet.vue'
+import SheetItem from '@/layouts/MainLayout/SheetItem.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
@@ -17,12 +23,18 @@ const props = defineProps<{
   /** 顧客ID（ルートの :id がそのまま渡る） */
   id: string
 }>()
-const { form, view, fixedRows, input, statuses, isEditing, title, fieldRules, footerItems } =
-  useCustomerDetailPage(props)
+const {
+  form, view, fixedRows, input, statuses, isEditing, title, fieldRules, isDirty, saving, noPhone,
+  onEdit, onCancel, onRevert, onSave, onCall, onNotReady,
+} = useCustomerDetailPage(props)
 </script>
 
 <template>
-  <MainLayout :title="title" :footer-items="footerItems">
+  <MainLayout>
+    <template #header>
+      <MainHeader :title="title" />
+    </template>
+
     <v-card v-if="view" variant="outlined">
       <v-card-item>
         <v-card-title>{{ view.name }}</v-card-title>
@@ -54,5 +66,22 @@ const { form, view, fixedRows, input, statuses, isEditing, title, fieldRules, fo
         <CustomerDetailItem label="訪問前に通知" :value="view.notifyLabel" />
       </v-list>
     </v-card>
+
+    <!-- フッターは表示モードと編集モードで入れ替える（方針書 11 章） -->
+    <template v-if="isEditing" #footer>
+      <FooterAction icon="mdi-close" label="キャンセル" @click="onCancel" />
+      <FooterAction icon="mdi-undo" label="元に戻す" :disabled="!isDirty" @click="onRevert" />
+      <FooterAction icon="mdi-content-save" label="保存" primary :disabled="!isDirty" :loading="saving" @click="onSave" />
+    </template>
+    <template v-else #footer>
+      <FooterHome />
+      <FooterNav icon="mdi-format-list-bulleted" label="一覧" :to="{ name: 'customer-list' }" />
+      <FooterAction icon="mdi-pencil" label="編集" primary :disabled="!view" @click="onEdit" />
+      <FooterAction icon="mdi-phone" label="電話" :disabled="noPhone" @click="onCall" />
+      <FooterSheet icon="mdi-dots-horizontal" label="その他" title="操作を選択" :disabled="!view">
+        <SheetItem icon="mdi-history" label="来店履歴を見る" @click="onNotReady" />
+        <SheetItem icon="mdi-map-marker" label="地図で見る" @click="onNotReady" />
+      </FooterSheet>
+    </template>
   </MainLayout>
 </template>

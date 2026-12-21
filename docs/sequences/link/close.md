@@ -5,7 +5,7 @@
 **前提**: URL を直接開いた、再読み込みでストアが消えた、など。
 
 **関係する関数**
-- `useLinkPage()` の `footerItems`（handler なしの分岐 `router.go(BACK_TO_CALLER)`）
+- `useLinkPage().onClose`（handler なしのときの「閉じる」。`router.go(BACK_TO_CALLER)`）
 
 ```mermaid
 sequenceDiagram
@@ -16,7 +16,7 @@ sequenceDiagram
   participant R as ルーター
 
   U->>PF: 「閉じる」を押す
-  PF->>L: onClick
+  PF->>L: onClose()
   L->>R: router.go(-2)
   R->>L: onBeforeRouteLeave（request なし）
   L->>SS: setLink(null, [])

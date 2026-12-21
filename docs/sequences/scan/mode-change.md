@@ -6,7 +6,7 @@
 
 **関係する関数**
 - `useScanDevice()` の `watch(mode)` → `select` / `release`（`src/features/scan/composables/useScanDevice.ts`）
-- 算出 `multiple`・`footerItems`（`buildFooter()`・`scanButtonOf()`）
+- 算出 `multiple`・`scanButton`（`scanButtonOf()`）・`showPower`
 
 ```mermaid
 sequenceDiagram
@@ -19,7 +19,7 @@ sequenceDiagram
 
   U->>V: モード（バーコード／QR／文字／RFID）を選ぶ
   V->>L: mode = 選んだモード（v-model）
-  L-->>V: footerItems を作り直す（RFID なら「読み取り」⇔「停止」、出力設定の「その他」）
+  L-->>V: scanButton・showPower が変わる（RFID なら「読み取り」⇔「停止」、出力設定の「その他」）
   L->>D: watch(mode) → select(mode)
   D->>GD: getDevice(mode)
   GD-->>D: device

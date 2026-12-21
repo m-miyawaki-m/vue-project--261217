@@ -78,10 +78,14 @@ src/
 │  └─ MainLayout/               # 全画面共通のレイアウト（4 章）
 │     ├─ MainLayout.vue         # header / main / footer の 3 つの枠
 │     ├─ MainHeader.vue         # header: 戻る＋タイトル＋進捗バー
-│     ├─ MainFooter.vue         # footer: フッター項目を並べる（4.6）
-│     ├─ types.ts               # MainLayoutProps・FooterItem など
-│     ├─ footerPresets.ts       # よく使うフッター項目（homeItem）
-│     └─ composables/           # useMainLayout・useMainHeader・useMainFooter
+│     ├─ MainFooter.vue         # footer の枠: フッターの部品を均等幅で並べる（4.6）
+│     ├─ FooterHome.vue         # footer の部品: ホームへ
+│     ├─ FooterNav.vue          # footer の部品: 押すと画面遷移
+│     ├─ FooterAction.vue       # footer の部品: 押すとページの関数を呼ぶ
+│     ├─ FooterSheet.vue        # footer の部品: 押すとボトムシートでメニュー（中に SheetItem）
+│     ├─ SheetItem.vue          # ボトムシートの 1 行（画面遷移または関数）
+│     ├─ types.ts               # 部品の props の型
+│     └─ composables/           # useMainHeader・useFooterSheet
 ├─ components/
 │  └─ ui/                       # 全業務共通の UI 部品（8 章）
 │     ├─ BaseButton.vue         # Vuetify 部品のラッパー Base〜
@@ -275,99 +279,70 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 
 ### 4.1 構造
 
+**ページは MainLayout の 3 つの枠（header / main / footer）に部品を置くだけで作る。** 何をどこに置くかがテンプレートの見た目どおりに並ぶので、別の画面からの移植は「コピーして部品を差し替える」だけで済む。
+
 ```
 <v-app>                       ← App.vue（1 つだけ）
   <MainLayout>                ← 各ページ（pages/.../index.vue）がこれでラップする
-    header  → <MainHeader>    （既定: 戻るボタン + タイトル + 進捗バー。#header で差し替え可）
-    main    → <v-main>        （既定スロット。UI 部品・業務の部品を並べる）
-    footer  → <MainFooter>    （props の footerItems から描画。空なら出さない）
+    #header  → <MainHeader>   （戻る＋ページ名＋ヘルプ＋進捗バー。省略すると route.meta.title で出す）
+    #default → <v-main>       （main。UI 部品・業務の部品を並べる）
+    #footer  → <MainFooter>   （FooterHome / FooterNav / FooterAction / FooterSheet を並べる。省略するとフッターなし）
   </MainLayout>
 </v-app>
 ```
 
-- ファイルは `src/layouts/MainLayout/` にまとめる: `MainLayout.vue`（3 つの枠）・`MainHeader.vue`・`MainFooter.vue`・`types.ts`（props とフッター項目の型）・`footerPresets.ts`・`composables/`（`useMainLayout` / `useMainHeader` / `useMainFooter`）。
-- ページの main には、`components/ui/` の UI 部品（`Base〜`・`CardList`）と、それを組み合わせて作った業務の部品（`features/<業務>/components/`）を並べる。業務の部品との値のやりとりは 6.5。
-- `v-app-bar` / `v-main` / `v-footer app` は Vuetify のレイアウトシステムに従い、ヘッダー・フッターの高さ分だけ main が自動で余白を取る。
-- ヘッダーは既定実装（MainHeader）を持つ。画面ごとに変えたいときだけ `#header` を上書き、右側にボタンを足したいだけなら `#actions` スロットを使う。
-- フッターは画面ごとに中身が違うが、**部品は `MainFooter` 1 つ**。画面は `footerItems`（定義配列）を渡すだけで、フッター用のテンプレートは書かない（4.6）。
-
-### 4.2 MainLayout の props / slots
-
-| 種別 | 名前 | 内容 |
+| 枠 | 置く部品 | 置き場所 |
 | --- | --- | --- |
-| props | `title` | ヘッダーのタイトル。省略時は `route.meta.title` |
-| props | `showBack` | 戻るボタン表示（既定 `true`。App 画面・Home は `false`） |
-| props | `loading` | `true` でヘッダー下に進捗バー |
-| slot | `header` | ヘッダー全体の差し替え |
-| slot | `actions` | 既定ヘッダーの右側ボタン |
-| slot | `default` | main 領域 |
-| props | `footerItems` | フッター項目の定義配列（4.6）。省略または空ならフッターを出さない |
+| header | `MainHeader`（戻る＋ページ名＋ヘルプ。`title`・`showBack`・`showHelp`・`loading`。右側に足す操作は `#actions` に `BaseIconButton`） | `layouts/MainLayout/` |
+| main | UI 部品（`Base〜`・`CardList`）と、それを組み合わせた業務の部品 | `components/ui/`・`features/<業務>/components/` |
+| footer | `FooterHome`・`FooterNav`・`FooterAction`・`FooterSheet`＋`SheetItem`（4.6） | `layouts/MainLayout/` |
 
-### 4.3 実装イメージ
+- `v-app-bar` / `v-main` / `v-footer app` は Vuetify のレイアウトシステムに従い、ヘッダー・フッターの高さ分だけ main が自動で余白を取る。
+- ヘッダー・フッターに出すかどうかや、押せるかどうか（`disabled`・`loading`）は、`useXxxPage()` が返す値をそのまま部品の props に渡す。フッター項目の定義配列のような仕組みは作らない。
+- 部品と main の値のやりとりは 6.5（値はページが持ち、`v-model` で渡す）。
+
+### 4.2 MainLayout のスロット
+
+MainLayout は props を持たない。中身はすべてスロットに部品を置いて決める。
+
+| スロット | 内容 |
+| --- | --- |
+| `header` | ヘッダーの部品（`MainHeader`）。省略すると props なしの `MainHeader`（タイトルは `route.meta.title`、戻るあり） |
+| `default` | main 領域（スクロールする） |
+| `footer` | フッターの部品（最大 5 個）。省略するとフッターを出さない |
+
+`MainHeader` の props: `title`（省略時は `route.meta.title`）・`showBack`（既定 `true`。Home は `false`）・`showHelp`（既定 `true`。右上のヘルプボタン。押すとダイアログでその画面のヘルプを出す。中身は未定のため今は「準備中」だけ）・`loading`（`true` でヘッダー下に進捗バー。`callApi` の通信中も自動で出る）。スロット `actions` にヘッダー右側の操作を置ける。
+
+### 4.3 書き方の例（ページ）
 
 ```vue
-<!-- src/layouts/MainLayout/MainLayout.vue -->
-<script setup lang="ts">
-import MainHeader from './MainHeader.vue'
-import MainFooter from './MainFooter.vue'
-import { useMainLayout } from './composables/useMainLayout'
-import type { MainLayoutProps } from './types'
-
-const props = withDefaults(defineProps<MainLayoutProps>(), { showBack: true, loading: false })
-const { hasFooter } = useMainLayout(props)
-</script>
-
+<!-- src/features/customer/pages/search/index.vue（抜粋） -->
 <template>
-  <slot name="header">
-    <MainHeader :title="title" :show-back="showBack" :loading="loading">
-      <template #actions><slot name="actions" /></template>
-    </MainHeader>
-  </slot>
+  <MainLayout>
+    <template #header>
+      <MainHeader :loading="loading" />
+    </template>
 
-  <v-main scrollable>
-    <v-container class="pa-4">
-      <slot />
-    </v-container>
-  </v-main>
+    <v-form ref="form" @submit.prevent="onSearch">
+      …UI 部品（BaseAccordion・BaseTextField など）や業務の部品…
+    </v-form>
 
-  <MainFooter v-if="hasFooter" :items="footerItems ?? []" />
+    <template #footer>
+      <FooterHome />
+      <FooterAction icon="mdi-eraser" label="クリア" @click="onClear" />
+      <FooterAction icon="mdi-magnify" label="検索" primary :loading="loading" @click="onSearch" />
+    </template>
+  </MainLayout>
 </template>
 ```
 
 ```vue
-<!-- src/layouts/MainLayout/MainHeader.vue（テンプレート） -->
-<v-app-bar color="primary" density="comfortable">
-  <template v-if="showBack" #prepend>
-    <BaseIconButton icon="mdi-arrow-left" label="戻る" @click="goBack" />
-  </template>
-  <v-app-bar-title>{{ pageTitle }}</v-app-bar-title>
-  <template #append><slot name="actions" /></template>
-  <v-progress-linear :active="busy" indeterminate absolute location="bottom" color="white" />
-</v-app-bar>
-```
-
-```ts
-// src/layouts/MainLayout/composables/useMainHeader.ts（抜粋）
-export function useMainHeader(props: MainHeaderProps) {
-  const route = useRoute()
-  const router = useRouter()
-  const apiStatus = useApiStatus()
-
-  const pageTitle = computed(() => props.title ?? route.meta.title ?? '')
-  const busy = computed(() => props.loading || apiStatus.busy)
-
-  function goBack() {
-    if (window.history.state?.back) {
-      router.back()
-    } else if (route.meta.parent) {
-      router.push({ name: route.meta.parent })
-    } else {
-      router.push({ name: 'home' })
-    }
-  }
-
-  return { pageTitle, busy, goBack }
-}
+<!-- src/layouts/MainLayout/MainLayout.vue（テンプレート） -->
+<slot name="header"><MainHeader /></slot>
+<v-main scrollable>
+  <v-container class="pa-4"><slot /></v-container>
+</v-main>
+<MainFooter v-if="$slots.footer"><slot name="footer" /></MainFooter>
 ```
 
 ### 4.4 注意点
@@ -388,100 +363,48 @@ export function useMainHeader(props: MainHeaderProps) {
 - タップしやすさのため、ボタンは `block` か高さ `size="large"`、リストやカードは 1 項目 48px 以上を目安にする。
 - Capacitor 化の際は、ステータスバー分の余白（safe-area）をその時点で対応する。
 
-### 4.6 フッター（MainFooter）
+### 4.6 フッター（MainFooter と部品）
 
-フッターは画面ごとに中身が違うが、**部品は `MainFooter` 1 つ**を全画面で使う。画面ロジック（`useXxxPage()`）が「フッター項目の定義配列」を作って `MainLayout` の `footerItems` に渡すだけにする。
+フッターは画面ごとに中身が違うが、**枠は `MainFooter` 1 つ**を全画面で使い、中身は **ページが `#footer` に部品を並べて決める**。
 
 **見た目はアイコン主体・最大 5 個**
 
-- フッターは**アイコン＋小さなラベル（11px 程度）を均等幅で横に並べる**形に統一する。種類（nav / sheet / action）が違っても見た目は同じ形。
-- 並べるのは**最大 5 個**。6 個以上必要なときは、5 個目を `sheet`（「その他」）にして残りをボトムシートに入れる。
-- 画面の主な操作（検索、登録など）の `action` は `emphasis: true` でアイコンを強調色（primary）にし、1 画面に 1 つまでとする。
+- フッターは**アイコン＋小さなラベルを均等幅で横に並べる**形に統一する。部品の種類が違っても見た目は同じ形。
+- 並べるのは**最大 5 個**。6 個以上必要なときは、5 個目を `FooterSheet`（「その他」）にして残りをボトムシートに入れる。
+- 画面の主な操作（検索、登録など）は `FooterAction` の `primary` でアイコンを強調色にし、1 画面に 1 つまでとする。
 - テキストだけの横長ボタンはフッターに置かない（確定ボタンなどが必要な場合は main 側に置く）。
 
-**フッター項目は 3 種類**（1 つのフッターに混在してよい）
+**フッターの部品**（1 つのフッターに混在してよい）
 
-| kind | 押したとき | 例 |
-| --- | --- | --- |
-| `nav` | 指定の画面へ遷移 | ホーム、一覧へ |
-| `sheet` | 下からメニュー（`v-bottom-sheet` + `v-list`）を表示し、選んだ項目で遷移または処理 | 「その他」メニュー |
-| `action` | 画面の関数を実行 | 検索、クリア、登録 |
+| 部品 | 押したとき | 主な props / イベント | 例 |
+| --- | --- | --- | --- |
+| `FooterHome` | ホーム（メニュー）へ遷移 | なし | ホーム |
+| `FooterNav` | `to` の画面へ遷移 | `icon`・`label`・`to`・`disabled` | 一覧へ |
+| `FooterAction` | `@click` でページの関数を呼ぶ | `icon`・`label`・`primary`・`loading`・`disabled`・`@click` | 検索、クリア、保存 |
+| `FooterSheet` | 下からメニュー（ボトムシート）を開く | `icon`・`label`・`title`・`disabled`。中に `SheetItem` | 「その他」 |
+| `SheetItem` | シートを閉じてから、`to` があれば遷移、なければ `@click` | `label`・`icon`・`to`・`@click` | 来店履歴を見る |
 
-```ts
-// src/layouts/MainLayout/composables/useMainFooter.ts（型の部分）
-import type { RouteLocationRaw } from 'vue-router'
-
-/** ボトムシートに並べるメニュー 1 行 */
-export interface FooterSheetEntry {
-  icon?: string
-  label: string
-  to?: RouteLocationRaw        // 遷移先（to と onClick はどちらか一方）
-  onClick?: () => void
-}
-
-export type FooterItem =
-  | { kind: 'nav'; icon: string; label: string; to: RouteLocationRaw }
-  | { kind: 'sheet'; icon: string; label: string; title?: string; entries: FooterSheetEntry[] }
-  | {
-      kind: 'action'
-      icon: string
-      label: string
-      emphasis?: boolean        // 主な操作。アイコンを primary 色にする（1 画面 1 つまで）
-      disabled?: boolean
-      loading?: boolean
-      onClick: () => void
-    }
-
-export const FOOTER_MAX_ITEMS = 5
-```
-
-**描画のルール（MainFooter 内部）**
-
-- `v-footer app` の中に、全項目を**均等幅**で左から順に並べる。各項目は `BaseIconButton` の縦並び表示（アイコン 24px ＋ ラベル）で、タップ領域は 48px 以上。
-- 項目が 5 個を超えて渡されたら、開発時は console に警告を出し、6 個目以降は表示しない（定義側で「その他」にまとめる）。
-- `sheet` を押すと `v-bottom-sheet` を開き、`entries` を `v-list` で表示する。項目を選んだらシートを閉じてから遷移／処理する。
-- 遷移・シートの開閉などのロジックは `MainFooter.ts` の `useMainFooter(props)` に置く。
-- 項目が空ならフッター自体を出さない（`main` の余白も自動で消える）。
-
-**画面側の書き方**
-
-フッター項目は画面ロジック（`useXxxPage()`）で `computed` として作る（`loading` や `disabled` を状態に合わせて変えられるように）。
-
-```ts
-// src/features/customer/composables/useCustomerSearchPage.ts（抜粋）
-const footerItems = computed<FooterItem[]>(() => [
-  { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
-  { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
-  { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
-])
-```
-
-```ts
-// src/features/customer/composables/useCustomerDetailPage.ts（抜粋）
-const footerItems = computed<FooterItem[]>(() => [
-  { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
-  { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
-  { kind: 'action', icon: 'mdi-pencil', label: '編集', emphasis: true, onClick: onEdit },   // その場で編集モードへ（11 章）
-  { kind: 'action', icon: 'mdi-phone', label: '電話', onClick: onCall },
-  {
-    kind: 'sheet',
-    icon: 'mdi-dots-horizontal',
-    label: 'その他',
-    title: '操作を選択',
-    entries: [
-      { icon: 'mdi-map-marker', label: '地図で見る', onClick: onShowMap },
-      { icon: 'mdi-history', label: '来店履歴を見る', onClick: onShowHistory },
-    ],
-  },
-])
-```
+画面遷移は `FooterNav`（フッターに直接）か、`FooterSheet` の中の `SheetItem`（`to` 付き）のどちらでも書ける。
 
 ```vue
-<!-- 画面の .vue 側は渡すだけ -->
-<MainLayout :footer-items="footerItems"> ... </MainLayout>
+<!-- 顧客詳細（表示モード）のフッター。モードで中身を入れ替えるときは v-if / v-else の #footer を 2 つ書く -->
+<template #footer>
+  <FooterHome />
+  <FooterNav icon="mdi-format-list-bulleted" label="一覧" :to="{ name: 'customer-list' }" />
+  <FooterAction icon="mdi-pencil" label="編集" primary :disabled="!view" @click="onEdit" />
+  <FooterAction icon="mdi-phone" label="電話" :disabled="noPhone" @click="onCall" />
+  <FooterSheet icon="mdi-dots-horizontal" label="その他" title="操作を選択">
+    <SheetItem icon="mdi-history" label="来店履歴を見る" @click="onNotReady" />
+    <SheetItem icon="mdi-map-marker" label="地図で見る" @click="onNotReady" />
+    <SheetItem icon="mdi-magnify" label="検索へ" :to="{ name: 'customer-search' }" />
+  </FooterSheet>
+</template>
 ```
 
-よく使う項目（ホームへ戻る等）は `layouts/MainLayout/footerPresets.ts` に `homeItem` のような定数で用意し、画面ごとに書き直さない。
+- 押せるかどうか・処理中かどうかは、`useXxxPage()` が返す値（`isDirty`・`saving` など）を props に渡す。
+- 部品は `layouts/MainLayout/` にある。ページで使う部品だけを import する。
+
+---
 
 ## 5. ページと画面ロジック（composable）の分離規約
 
@@ -611,18 +534,19 @@ export interface CustomerDetailView {
 
 | 層 | 持つもの・やること | やらないこと |
 | --- | --- | --- |
-| **ストア**（`features/<業務>/store.ts`） | データの置き場所だけ。state ＋ 単純な getter／setter ＋ `reset()` | 通信、入力チェック、活性判定、型変換などのロジック |
-| **画面ロジック**（画面ロジック（`useXxxPage()`）、親） | 入力チェック、活性／表示の条件、画面遷移、業務ロジックの呼び出しと結果のストアへのセット | 通信の直接呼び出し、レスポンスの型変換 |
+| **ストア**（`features/<業務>/store.ts`） | データの置き場所だけ。state ＋ getter／setter（`reset()` も初期値を入れる setter） | 通信、入力チェック、活性判定、型変換などのロジック |
+| **画面ロジック**（`useXxxPage()`、親） | 入力チェック、活性／表示の条件、画面遷移、業務ロジックの呼び出しと結果のストアへのセット | 通信の直接呼び出し、レスポンスの型変換 |
 | **業務ロジック**（`features/<業務>/api.ts`） | 通信（`callApi` 経由）、Input → リクエスト・レスポンス → View の変換、業務ルールの計算 | 画面の状態やストアの操作 |
-| **子コンポーネント**（`Base〜`、`CardList`、画面の部分部品） | 親から props で受けて表示し、変更は `v-model`／`emit` で親に返す | 状態やロジックを持つこと |
+| **子コンポーネント**（`Base〜`、`CardList`、業務の部品） | 親から `v-model`・props で受けて表示・入力する。操作だけ `emit` で知らせる（6.5） | 状態やロジックを持つこと |
 
 「変わったロジック」は必ず画面ロジックか業務ロジックに書き、ストアと子コンポーネントには書かない。
 
 ### 6.2 ストアはデータ置き場
 
-- 業務ごとに 1 ストア（`use<業務>Store`、Setup Store 形式）。
-- 持つもの: **検索条件（Input）、アコーディオンの開閉状態、検索結果（View の配列）、選択中の詳細（View）** など、画面をまたいで残したいデータ。
+- 業務ごとに 1 ストア（`use<業務>Store`、Setup Store 形式）。**中身は getter / setter だけ**にする（ユーザー判断 2026-12-21）。通信・変換・判定は入れない。
+- 持つもの: **読み込んだデータ（レスポンスを View にしたもの: 検索結果・詳細・選択肢）** と、画面をまたいで残したい入力（検索条件・アコーディオンの開閉状態）。
   → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない。
+- 一覧 → 詳細は、選んだ ID を URL（`/customer/:id`）で渡す。詳細画面はその ID で取得し、レスポンスをストアに置く（「選択中」をストアで受け渡ししない）。
 - getter はそのまま読むだけ（加工が要るなら画面ロジックの `computed` で）。setter は値を入れるだけの `setXxx()`。
 - `reset()` は全項目を初期値に戻す。初期値は `createXxxInput()` など型ファイルの初期値関数を使う。
 - 画面の中だけで使う一時的な状態（ダイアログの開閉、詳細の編集中の値など）はストアに入れず、画面ロジック（`useXxxPage()`）の `ref` で持つ。
@@ -700,11 +624,12 @@ router.beforeEach((to, from) => {
 
 ### 6.5 親子コンポーネントの受け渡し（ページと部品）
 
-- **値はページ（画面ロジック `useXxxPage()`）が持つ**。Input・View・活性条件をすべて親が管理する。
+- **値はページ（画面ロジック `useXxxPage()`）が持つ**。Input・View・活性条件をすべて親が管理する（読み込んだデータはストアにあり、ページが `storeToRefs` で読んで部品に渡す）。
+- **子・孫の値も親の `v-model` で管理する**。部品の階層は 2 段（ページ → 業務の部品 → UI 部品）までを目安にする（孫へは業務の部品が同じ値を `v-model` でそのまま渡すだけ。それ以上深くすると、途中の部品すべてに同じ v-model を書くことになる）。
 - 部品（`features/<業務>/components/` の業務の部品、`components/ui/` の UI 部品）には、親の値を **`v-model`（部品側は `defineModel`）** で渡し、部品の中で値を設定してもらう。部品は props を直接書き換えない（`defineModel` 経由で親の値が変わる）。
 - 部品は自分で値・判定ロジックを持たない。活性／表示の条件は親の `computed` で作って props で渡す。子の中で「この条件なら無効」のような判定をしない。
 - **値の変化は `v-model` で親に返るので、emit はいらない**。値の変化に反応する処理（入力したら別の項目を消す等）は `useXxxPage()` の `watch` に書く。
-- **emit は「押した」などの操作を知らせるときだけ**使う（カードを押した＝`@select`、行の削除ボタン＝`@remove` など）。検索・保存などの主な操作はフッターにあり、`useXxxPage()` の `footerItems` から直接関数を呼ぶので、emit はさらに少ない。
+- **emit は「押した」などの操作を知らせるときだけ**使う（カードを押した＝`@select`、行の削除ボタン＝`@remove` など）。検索・保存などの主な操作はフッターの部品（`FooterAction` の `@click`）から `useXxxPage()` の関数を直接呼ぶので、emit はさらに少ない。
 - **選択から画面遷移するとき**:
   - 押したらすぐ遷移する（一覧カード → 詳細など）: 部品は emit（`@select`）で知らせ、`useXxxPage()` の関数で `router.push` する。`v-model` の値を `watch` して遷移させない（同じ項目を押し直しても値が変わらず動かない、値が残っていたりコードで値を入れたりしただけで遷移してしまうため）。
   - 選んでからフッターの「確定」などで進む: 選択は `v-model` でページが持ち、確定の関数でその値を見て遷移する。
@@ -919,19 +844,26 @@ const filledCounts = computed(() =>
 <!-- src/features/customer/pages/search/index.vue -->
 <script setup lang="ts">
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
+import FooterHome from '@/layouts/MainLayout/FooterHome.vue'
+import FooterAction from '@/layouts/MainLayout/FooterAction.vue'
 import BaseAccordion from '@/components/ui/BaseAccordion.vue'
 import BaseAccordionPanel from '@/components/ui/BaseAccordionPanel.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
-import { useCustomerSearchPage } from './CustomerSearchPage'
+import { useCustomerSearchPage } from '../../composables/useCustomerSearchPage'
 
-const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearch, onScanCode, loading, footerItems } =
+const { form, condition, areas, staffs, rules, openGroups, filledCounts, onClear, onSearch, onScanCode, loading } =
   useCustomerSearchPage()
 </script>
 
 <template>
-  <MainLayout :loading="loading" :footer-items="footerItems">
+  <MainLayout>
+    <template #header>
+      <MainHeader :loading="loading" />
+    </template>
+
     <v-form ref="form" @submit.prevent="onSearch">
       <BaseAccordion v-model="openGroups" multiple>
         <BaseAccordionPanel value="basic" title="基本条件" :filled-count="filledCounts.basic">
@@ -949,6 +881,12 @@ const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearc
         </BaseAccordionPanel>
       </BaseAccordion>
     </v-form>
+
+    <template #footer>
+      <FooterHome />
+      <FooterAction icon="mdi-eraser" label="クリア" @click="onClear" />
+      <FooterAction icon="mdi-magnify" label="検索" primary :loading="loading" @click="onSearch" />
+    </template>
   </MainLayout>
 </template>
 ```
@@ -959,8 +897,6 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/MainLayout/types'
-import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { useCustomerStore } from '../store'
 import { searchCustomers } from '../api'
 import { rules } from '@/shared/rules'
@@ -992,15 +928,8 @@ export function useCustomerSearchPage() {
     router.push({ name: 'customer-list' })
   }
 
-  // フッター項目（onClear / onSearch を参照するので関数の後に置く）
-  const footerItems = computed<FooterItem[]>(() => [
-    homeItem,
-    { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
-    { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
-  ])
-
-  // 6. return
-  return { form, condition, openGroups, areas, rules, onSearch, loading, footerItems }
+  // 6. return（フッターの部品から呼ぶ関数も返す）
+  return { form, condition, openGroups, areas, rules, onClear, onSearch, loading }
 }
 ```
 
@@ -1072,15 +1001,22 @@ export const customerListFields: CardField<CustomerListItemView>[] = [
 <!-- src/features/customer/pages/list/index.vue -->
 <script setup lang="ts">
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import FooterHome from '@/layouts/MainLayout/FooterHome.vue'
+import FooterNav from '@/layouts/MainLayout/FooterNav.vue'
 import CardList from '@/components/ui/CardList.vue'
-import { useCustomerListPage } from './CustomerListPage'
+import { useCustomerListPage } from '../../composables/useCustomerListPage'
 
-const { rows, fields, onSelect, footerItems } = useCustomerListPage()
+const { rows, fields, onSelect } = useCustomerListPage()
 </script>
 
 <template>
-  <MainLayout :footer-items="footerItems">
+  <MainLayout>
     <CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
+
+    <template #footer>
+      <FooterHome />
+      <FooterNav icon="mdi-magnify" label="検索" :to="{ name: 'customer-search' }" />
+    </template>
   </MainLayout>
 </template>
 ```
@@ -1090,25 +1026,18 @@ const { rows, fields, onSelect, footerItems } = useCustomerListPage()
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomerStore } from '../store'
-import { customerListFields } from './listFields'
+import { customerListFields } from '../listFields'
 import type { CustomerListItemView } from '../types'
-import type { FooterItem } from '@/layouts/MainLayout/types'
-import { homeItem } from '@/layouts/MainLayout/footerPresets'
 
 export function useCustomerListPage() {
   const router = useRouter()
   const { listItems: rows } = storeToRefs(useCustomerStore())
 
-  const footerItems: FooterItem[] = [
-    homeItem,
-    { kind: 'nav', icon: 'mdi-magnify', label: '検索', to: { name: 'customer-search' } },
-  ]
-
   function onSelect(item: CustomerListItemView) {
     router.push({ name: 'customer-detail', params: { id: item.id } })
   }
 
-  return { rows, fields: customerListFields, onSelect, footerItems }
+  return { rows, fields: customerListFields, onSelect }
 }
 ```
 
@@ -1158,14 +1087,12 @@ export function useCustomerListPage() {
 - **離脱の確認**: 編集モードで変更があるまま、ヘッダーの戻る・端末の戻るで画面を離れようとしたら、同じ確認ダイアログを出す（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。
 - 保存中はフッターの「保存」を `loading` にし、二重送信を防ぐ。
 
-### 11.3 画面ロジック（useXxxPage） の雛形
+### 11.3 画面ロジック（useXxxPage）の雛形
 
 ```ts
 // src/features/customer/composables/useCustomerDetailPage.ts（抜粋）
 import { computed, ref, onMounted } from 'vue'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/MainLayout/types'
-import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { useLeaveGuard } from '@/shared/navigation/useLeaveGuard'
 import { useConfirm } from '@/shared/notify/useConfirm'
 import { useNotify } from '@/shared/notify/useNotify'
@@ -1219,28 +1146,13 @@ export function useCustomerDetailPage(props: { id: string }) {
 
   useLeaveGuard(isDirty)                              // 編集中に変更ありで画面を離れるときに確認
 
-  const footerItems = computed<FooterItem[]>(() =>
-    isEditing.value
-      ? [
-          { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: onCancel },
-          { kind: 'action', icon: 'mdi-undo', label: '元に戻す', disabled: !isDirty.value, onClick: onRevert },
-          { kind: 'action', icon: 'mdi-content-save', label: '保存', emphasis: true,
-            disabled: !isDirty.value, loading: saving.value, onClick: onSave },
-        ]
-      : [
-          homeItem,
-          { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
-          { kind: 'action', icon: 'mdi-pencil', label: '編集', emphasis: true, onClick: onEdit },
-          { kind: 'sheet', icon: 'mdi-dots-horizontal', label: 'その他', entries: [/* 電話・地図など */] },
-        ],
-  )
-
   onMounted(async () => {
     const result = await getCustomerDetail(props.id)
     if (result.ok) store.setDetail(result.data)
   })
 
-  return { form, view, input, isEditing, title, footerItems }
+  // フッターの部品（ページの #footer）に渡す値と関数も返す
+  return { form, view, input, isEditing, title, isDirty, saving, onEdit, onCancel, onRevert, onSave }
 }
 ```
 
@@ -1856,6 +1768,8 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - ページは `MainLayout`（header / main / footer）で包み、main に UI 部品（`components/ui/`）と業務の部品（`features/<業務>/components/`）を並べる（4 章）。
 - 画面のスクリプトは `features/<業務>/composables/useXxxPage.ts` に切り出す（画面と同名の `.ts` に置く決まりはやめた。5 章）。
 - 値はページが持ち、部品には `v-model`（`defineModel`）で渡す。部品は props を直接書き換えず、値・判定ロジックを持たない。値の変化への反応は `useXxxPage()` の `watch`、emit は「押した」などの操作だけ。押したらすぐ遷移するものは emit → `router.push`、選んでから確定するものは `v-model` ＋確定時に遷移（6.5）。
+- ページは MainLayout の `#header`・main・`#footer` に部品を置くだけで作る（移植しやすさのため。フッター項目の定義配列は廃止）。header は `MainHeader`（戻る＋ページ名＋ヘルプ）、footer は `FooterHome`・`FooterNav`・`FooterAction`・`FooterSheet`＋`SheetItem`。ヘルプは今はダイアログで「準備中」を出す仮実装（PDF 表示などは未定）（4 章）。
+- ストアは getter / setter だけ。読み込んだデータ（レスポンス）はストアに置く。一覧 → 詳細は ID を URL で渡す（6.2）。子・孫の値も親の `v-model` で管理し、部品の階層は 2 段までを目安にする（6.5）。
 
 未決:
 
@@ -1865,6 +1779,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 4. 外部機器のメーカー・機種と SDK（`.aar`）。その SDK が対応するモード（バーコード／QR／OCR／RFID のどれか）と、トリガーキーの通知方法。
 5. モードごとのデバイスの優先順（12.8 の `deviceConfig` は仮の案）。
 6. Capacitor 9 へ上げる時期（Capacitor 8 は公式ドキュメント上メンテナンス終了扱いのため）。
+7. ヘルプの中身（画面ごとの PDF をアプリ内の全画面ダイアログで出す案。PDF の単位・置き場所・表示方法）。
 
 ---
 

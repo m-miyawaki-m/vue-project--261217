@@ -5,7 +5,7 @@
 **前提**: 表示モードで、詳細（`view`）を取得済み（未取得ならボタンは無効）。
 
 **関係する関数**
-- `useCustomerDetailPage().onEdit`、算出 `isEditing` / `title` / `footerItems`（`editFooter()`）
+- `useCustomerDetailPage().onEdit`、算出 `isEditing` / `title`（ページは `isEditing` で `#footer` を編集用に入れ替える）
 - `createCustomerDetailInput()`（`src/features/customer/types.ts`）
 
 ```mermaid

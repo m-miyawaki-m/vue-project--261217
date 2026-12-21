@@ -14,6 +14,6 @@
 
 守ること:
 - ページは `features/<業務>/pages/<画面>/index.vue`。テンプレートと呼び出しだけで、ロジックは `features/<業務>/composables/useXxxPage.ts` の `useXxxPage()` に書く
-- ページは `MainLayout` でラップし、フッターは `footerItems`。操作部品は `components/ui/` の `Base〜`、業務の部品は `features/<業務>/components/` に作り、値は `v-model` で受け取る
+- ページは `MainLayout` でラップし、`#header` に `MainHeader`、`#footer` に FooterHome / FooterNav / FooterAction / FooterSheet を並べる。操作部品は `components/ui/` の `Base〜`、業務の部品は `features/<業務>/components/` に作り、値は `v-model` で受け取る
 - 通信は `features/<業務>/api.ts` 経由。ストアは値の置き場所だけで、新しい state は `reset()` にも足す
 - `features/A` から `features/B` を import しない。共通部品を足したら報告に明記する
