@@ -50,7 +50,7 @@ const {
         {{ verifiedName }}（確認済み）
       </v-alert>
 
-      <div class="text-subtitle-1 mb-2">紐づける値 {{ items.length }} 件</div>
+      <div class="text-title-medium mb-2">紐づける値 {{ items.length }} 件</div>
       <v-alert v-if="items.length === 0" type="info" variant="tonal" text="紐づける値がありません。「読み取りに戻る」で読み取ってください。" />
       <v-list v-else lines="two" border rounded>
         <template v-for="(item, index) in items" :key="`${item.mode}:${item.value}`">

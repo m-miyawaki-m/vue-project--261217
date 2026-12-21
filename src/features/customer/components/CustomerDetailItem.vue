@@ -14,8 +14,8 @@ defineProps<{
 
 <template>
   <v-list-item>
-    <div class="text-caption text-medium-emphasis">{{ label }}</div>
-    <div class="text-body-1 text-pre-wrap">
+    <div class="text-body-small text-medium-emphasis">{{ label }}</div>
+    <div class="text-body-large text-pre-wrap">
       <!-- @slot 値の代わりに出す内容（省略時は value） -->
       <slot>{{ value }}</slot>
     </div>

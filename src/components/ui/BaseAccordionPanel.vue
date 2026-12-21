@@ -19,7 +19,7 @@ defineProps<{
   <!-- eager: 閉じていても入力欄を描画し、入力チェックの対象にする（方針書 9.1） -->
   <v-expansion-panel :value="value" eager>
     <v-expansion-panel-title>
-      <span class="text-subtitle-1">{{ title }}</span>
+      <span class="text-title-medium">{{ title }}</span>
       <v-spacer />
       <v-chip v-if="filledCount" size="small" color="primary" variant="tonal" class="mr-2">
         {{ filledCount }} 件入力中

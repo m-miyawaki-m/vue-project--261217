@@ -30,6 +30,6 @@ const emit = defineEmits<{
     @click="emit('click')"
   >
     <v-icon :icon="icon" size="24" />
-    <span class="text-caption mt-1">{{ label }}</span>
+    <span class="text-body-small mt-1">{{ label }}</span>
   </v-btn>
 </template>

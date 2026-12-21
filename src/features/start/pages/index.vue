@@ -20,8 +20,8 @@ const { appName, subtitle, onStart } = useAppStartPage()
         <v-avatar color="primary" variant="tonal" rounded="xl" size="96" class="mb-4">
           <v-icon icon="mdi-cellphone-check" size="56" />
         </v-avatar>
-        <h1 class="text-h5 font-weight-bold">{{ appName }}</h1>
-        <div class="text-body-2 text-medium-emphasis mt-2">{{ subtitle }}</div>
+        <h1 class="text-headline-small font-weight-bold">{{ appName }}</h1>
+        <div class="text-body-medium text-medium-emphasis mt-2">{{ subtitle }}</div>
       </div>
       <!-- 下: 開始ボタン -->
       <div class="px-6 pt-6 pb-12">
