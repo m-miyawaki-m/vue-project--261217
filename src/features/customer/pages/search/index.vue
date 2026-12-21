@@ -7,6 +7,9 @@
  * ロジックは composables/useCustomerSearchPage.ts（useCustomerSearchPage）。
  */
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
+import FooterHome from '@/layouts/MainLayout/FooterHome.vue'
+import FooterAction from '@/layouts/MainLayout/FooterAction.vue'
 import BaseAccordion from '@/components/ui/BaseAccordion.vue'
 import BaseAccordionPanel from '@/components/ui/BaseAccordionPanel.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -14,13 +17,17 @@ import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
 import { conditionGroups, fieldId, useCustomerSearchPage } from '../../composables/useCustomerSearchPage'
 
-const { form, condition, openGroups, areas, staffs, filledCounts, fieldRules, loading, footerItems, onSearch, onScanCode } =
+const { form, condition, openGroups, areas, staffs, filledCounts, fieldRules, loading, onClear, onSearch, onScanCode } =
   useCustomerSearchPage()
 const [basic, detail] = conditionGroups
 </script>
 
 <template>
-  <MainLayout :loading="loading" :footer-items="footerItems">
+  <MainLayout>
+    <template #header>
+      <MainHeader :loading="loading" />
+    </template>
+
     <v-form ref="form" @submit.prevent="onSearch">
       <BaseAccordion v-model="openGroups" multiple>
         <BaseAccordionPanel :value="basic.value" :title="basic.title" :filled-count="filledCounts.basic">
@@ -70,5 +77,11 @@ const [basic, detail] = conditionGroups
         </BaseAccordionPanel>
       </BaseAccordion>
     </v-form>
+
+    <template #footer>
+      <FooterHome />
+      <FooterAction icon="mdi-eraser" label="クリア" @click="onClear" />
+      <FooterAction icon="mdi-magnify" label="検索" primary :loading="loading" @click="onSearch" />
+    </template>
   </MainLayout>
 </template>

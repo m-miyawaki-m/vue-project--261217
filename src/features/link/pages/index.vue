@@ -10,16 +10,22 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseIconButton from '@/components/ui/BaseIconButton.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
+import FooterAction from '@/layouts/MainLayout/FooterAction.vue'
 import { useLinkPage } from '../composables/useLinkPage'
 
 const {
   title, idLabel, hasHandler, idValue, verifiedName, idError, verifying, readingId, items,
-  footerItems, scanItemKind, onVerify, onReadId, onRemove,
+  saving, canSave, scanItemKind, onVerify, onReadId, onRemove, onCancel, onBackToScan, onSave, onClose,
 } = useLinkPage()
 </script>
 
 <template>
-  <MainLayout :title="title" :footer-items="footerItems">
+  <MainLayout>
+    <template #header>
+      <MainHeader :title="title" />
+    </template>
+
     <v-alert v-if="!hasHandler" type="error" variant="tonal" text="紐づけの情報がありません。呼び出し元の画面からやり直してください。" />
 
     <template v-else>
@@ -56,6 +62,16 @@ const {
           </v-list-item>
         </template>
       </v-list>
+    </template>
+
+    <template v-if="hasHandler" #footer>
+      <FooterAction icon="mdi-close" label="キャンセル" @click="onCancel" />
+      <FooterAction icon="mdi-barcode-scan" label="読み取りに戻る" :disabled="saving" @click="onBackToScan" />
+      <FooterAction icon="mdi-content-save" label="登録" primary :loading="saving" :disabled="!canSave" @click="onSave" />
+    </template>
+    <!-- 業務の処理が見つからないときは「閉じる」だけ -->
+    <template v-else #footer>
+      <FooterAction icon="mdi-close" label="閉じる" @click="onClose" />
     </template>
   </MainLayout>
 </template>

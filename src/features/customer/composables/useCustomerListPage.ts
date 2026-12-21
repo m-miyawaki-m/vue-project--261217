@@ -5,8 +5,6 @@
  */
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import type { FooterItem } from '@/layouts/MainLayout/types'
-import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { useCustomerStore } from '../store'
 import type { CustomerListItemView } from '../types'
 import { customerListFields } from '../listFields'
@@ -21,7 +19,6 @@ import { customerListFields } from '../listFields'
  * - `rows` … 検索結果（ストアの listItems）
  * - `searched` … 検索済みか（未検索で開かれたときの表示に使う）
  * - `fields` … カードの表示項目（listFields.ts）
- * - `footerItems` … フッター項目（ホーム／検索）
  * - `onSelect(item)` … カードが押されたとき。その顧客の詳細へ進む
  */
 export function useCustomerListPage() {
@@ -40,11 +37,6 @@ export function useCustomerListPage() {
     router.push({ name: 'customer-detail', params: { id: item.id } })
   }
 
-  const footerItems: FooterItem[] = [
-    homeItem,
-    { kind: 'nav', icon: 'mdi-magnify', label: '検索', to: { name: 'customer-search' } },
-  ]
-
   // 6. return
-  return { rows, searched, fields: customerListFields, footerItems, onSelect }
+  return { rows, searched, fields: customerListFields, onSelect }
 }

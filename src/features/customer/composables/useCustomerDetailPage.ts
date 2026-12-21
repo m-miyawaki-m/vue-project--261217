@@ -6,8 +6,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/MainLayout/types'
-import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { useConfirm } from '@/shared/notify/useConfirm'
 import { useLeaveGuard } from '@/shared/navigation/useLeaveGuard'
 import { useNotify } from '@/shared/notify/useNotify'
@@ -55,7 +53,7 @@ function toFixedRows(view: CustomerDetailView): DetailRow[] {
  * - 編集モード: 変更できる項目（取引状況・次回訪問日・メモ・お知らせ）だけ入力欄になり、
  *   フッターはキャンセル／元に戻す／保存。保存成功・キャンセルで表示モードに戻る。
  * - 変更があるままのキャンセル・画面離脱は確認する（{@link useLeaveGuard}）。
- * - 編集中の値は画面だけで持ち、ストアには保存成功後の詳細だけを入れる（方針書 6.2）。
+ * - 一覧からは URL の ID（`/customer/:id`）で受け取り、その ID で取得する。読み込んだ詳細（レスポンス）はストアに置き、編集中の値は画面だけで持つ（方針書 6.2）。
  *
  * @param props - 画面の props（`id`=顧客ID。ルートの `:id`）
  * @returns 表示に使う値と操作。
@@ -67,7 +65,12 @@ function toFixedRows(view: CustomerDetailView): DetailRow[] {
  * - `isEditing` … 編集モードか
  * - `title` … ヘッダーのタイトル（編集中は「顧客詳細（編集中）」）
  * - `fieldRules` … 項目ごとの入力チェック
- * - `footerItems` … フッター項目（モードで切り替わる）
+ * - `isDirty` … 変更があるか（「元に戻す」「保存」を押せるか）
+ * - `saving` … 保存中か（「保存」を処理中表示にする）
+ * - `noPhone` … 電話番号がないか（「電話」を押せなくする）
+ * - `onEdit()` / `onCancel()` / `onRevert()` / `onSave()` … フッターの「編集」「キャンセル」「元に戻す」「保存」
+ * - `onCall()` … フッターの「電話」。tel: で発信画面を開く
+ * - `onNotReady()` … 「その他」の来店履歴・地図（準備中の通知）
  */
 export function useCustomerDetailPage(props: { id: string }) {
   // 1. 依存
@@ -89,7 +92,7 @@ export function useCustomerDetailPage(props: { id: string }) {
   const saving = ref(false)
 
   // 3. 算出
-  /** ストアの詳細が別の顧客のもの（前に開いた顧客）なら出さない */
+  /** 表示中の顧客詳細（読み込んだレスポンスはストアに置く。ストアの詳細が別の顧客のもの＝前に開いた顧客なら出さない） */
   const view = computed(() => (store.detail?.id === props.id ? store.detail : null))
   /** 変更しない項目の行（読み込み前は空） */
   const fixedRows = computed(() => (view.value ? toFixedRows(view.value) : []))
@@ -101,6 +104,8 @@ export function useCustomerDetailPage(props: { id: string }) {
   const isDirty = computed(
     () => isEditing.value && JSON.stringify(input.value) !== JSON.stringify(original.value),
   )
+  /** 電話番号がないか（読み込み前・未登録なら「電話」を押せなくする） */
+  const noPhone = computed(() => !view.value || view.value.phone === NONE)
   /** ヘッダーのタイトル（編集中は「顧客詳細（編集中）」） */
   const title = computed(() => (isEditing.value ? '顧客詳細（編集中）' : '顧客詳細'))
   const fieldRules: Readonly<Record<'nextVisitDate' | 'memo', Rule[]>> = {
@@ -185,50 +190,9 @@ export function useCustomerDetailPage(props: { id: string }) {
     (id) => load(id),
   )
 
-  /** フッター項目（表示モードと編集モードで切り替える） */
-  const footerItems = computed<FooterItem[]>(() =>
-    isEditing.value ? editFooter() : viewFooter(),
-  )
-
-  /** 表示モードのフッター項目 */
-  function viewFooter(): FooterItem[] {
-    const noPhone = !view.value || view.value.phone === NONE
-    return [
-      homeItem,
-      { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
-      { kind: 'action', icon: 'mdi-pencil', label: '編集', emphasis: true, disabled: !view.value, onClick: onEdit },
-      { kind: 'action', icon: 'mdi-phone', label: '電話', disabled: noPhone, onClick: onCall },
-      {
-        kind: 'sheet',
-        icon: 'mdi-dots-horizontal',
-        label: 'その他',
-        title: '操作を選択',
-        disabled: !view.value,
-        entries: [
-          { icon: 'mdi-history', label: '来店履歴を見る', onClick: onNotReady },
-          { icon: 'mdi-map-marker', label: '地図で見る', onClick: onNotReady },
-        ],
-      },
-    ]
-  }
-
-  /** 編集モードのフッター項目 */
-  function editFooter(): FooterItem[] {
-    return [
-      { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: onCancel },
-      { kind: 'action', icon: 'mdi-undo', label: '元に戻す', disabled: !isDirty.value, onClick: onRevert },
-      {
-        kind: 'action',
-        icon: 'mdi-content-save',
-        label: '保存',
-        emphasis: true,
-        disabled: !isDirty.value,
-        loading: saving.value,
-        onClick: onSave,
-      },
-    ]
-  }
-
   // 6. return
-  return { form, view, fixedRows, input, statuses, isEditing, title, fieldRules, footerItems }
+  return {
+    form, view, fixedRows, input, statuses, isEditing, title, fieldRules, isDirty, saving, noPhone,
+    onEdit, onCancel, onRevert, onSave, onCall, onNotReady,
+  }
 }

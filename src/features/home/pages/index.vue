@@ -6,6 +6,7 @@
  * ロジックは composables/useHomePage.ts（useHomePage）、メニューの定義は menuItems.ts。
  */
 import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import MainHeader from '@/layouts/MainLayout/MainHeader.vue'
 import { useHomePage } from '../composables/useHomePage'
 
 const { menuItems, onSelect } = useHomePage()
@@ -13,7 +14,11 @@ const { menuItems, onSelect } = useHomePage()
 
 <template>
   <!-- Home はメニューの起点なので戻るボタン・フッターなし（方針書 4.4、14 章） -->
-  <MainLayout :show-back="false">
+  <MainLayout>
+    <template #header>
+      <MainHeader :show-back="false" />
+    </template>
+
     <div class="text-body-2 text-medium-emphasis mt-2 mb-3">業務を選択してください</div>
     <v-card
       v-for="item in menuItems"

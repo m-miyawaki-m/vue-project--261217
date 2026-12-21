@@ -7,8 +7,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/MainLayout/types'
-import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { isEmpty, isFilled, rules, type Rule } from '@/shared/rules'
 import { openScan, useScanResult } from '@/shared/scan/useScan'
 import { getCustomerOptions, searchCustomers } from '../api'
@@ -64,7 +62,7 @@ const toSortable = (text: string) => text.replaceAll(/[-/]/g, '')
  * - `filledCounts` … グループごとの入力済み件数（閉じた見出しに「n 件入力中」と出す）
  * - `fieldRules` … 項目ごとの入力チェック
  * - `loading` … 検索中か
- * - `footerItems` … フッター項目（ホーム／クリア／検索）
+ * - `onClear()` … フッターの「クリア」。検索条件を初期値に戻す
  * - `onSearch()` … 検索する
  * - `onScanCode()` … 顧客コードの読み取り画面を開く
  */
@@ -171,13 +169,6 @@ export function useCustomerSearchPage() {
   /** 画面表示時: プルダウンの選択肢を取得する（ストアにあれば取得しない） */
   onMounted(loadOptions)
 
-  /** フッター項目（ホーム／クリア／検索）。検索中は検索ボタンを処理中表示にする */
-  const footerItems = computed<FooterItem[]>(() => [
-    homeItem,
-    { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
-    { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
-  ])
-
   // 6. return
   return {
     form,
@@ -188,7 +179,7 @@ export function useCustomerSearchPage() {
     filledCounts,
     fieldRules,
     loading,
-    footerItems,
+    onClear,
     onSearch,
     onScanCode,
   }

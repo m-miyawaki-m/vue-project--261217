@@ -5,13 +5,13 @@
 **前提**: 表示モード（編集モードのフッターには「一覧」がない）。
 
 **関係する関数**
-- `useCustomerDetailPage()` の `viewFooter()`（`{ kind: 'nav', to: { name: 'customer-list' } }`）
+- 詳細ページ（表示モード）の `#footer` の `<FooterNav … :to="{ name: 'customer-list' }" />`
 - `useLeaveGuard()`（`src/shared/navigation/useLeaveGuard.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>useMainFooter()
+  participant PF as フッター<br>FooterNav
   participant R as ルーター
   participant G as 離脱ガード<br>useLeaveGuard
   participant V as 一覧画面

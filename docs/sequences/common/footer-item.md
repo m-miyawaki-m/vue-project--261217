@@ -1,41 +1,40 @@
 # 共通: フッターの項目を押す
 
-**概要**: `MainFooter` は項目の `kind` で動きを振り分ける。nav=画面遷移、sheet=ボトムシートを開く、action=画面ロジックの関数を呼ぶ。
+**概要**: ページが `#footer` に並べた部品ごとに動きが決まる。`FooterHome` / `FooterNav`=画面遷移、`FooterAction`=画面ロジックの関数を呼ぶ、`FooterSheet`=ボトムシートを開き、中の `SheetItem` で遷移または関数を呼ぶ。
 
-**前提**: 画面が `footerItems`（最大 5 個）を `MainLayout` に渡している。`disabled` の項目は押しても何もしない。
+**前提**: ページが MainLayout の `#footer` に部品（最大 5 個）を並べている。`disabled`（`FooterAction` は `loading` も）の項目は押せない。
 
-**関係する関数**
-- `useMainFooter().onItemClick` / `onSheetEntryClick`（`src/layouts/MainLayout/composables/useMainFooter.ts`）
+**関係する部品・関数**
+- `FooterNav.vue`・`FooterHome.vue`（v-btn の `to` で遷移）、`FooterAction.vue`（`click` を知らせる）（`src/layouts/MainLayout/`）
+- `useFooterSheet()` / `useSheetItem()`（`src/layouts/MainLayout/composables/useFooterSheet.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>MainFooter.vue
-  participant PF as フッター<br>useMainFooter()
+  participant F as フッターの部品<br>FooterNav / FooterAction / FooterSheet
+  participant S as シートの行<br>SheetItem
   participant L as 画面ロジック<br>useXxxPage()
   participant R as ルーター
 
-  U->>V: フッターの項目を押す
-  V->>PF: onItemClick(item)
-  alt item.disabled
-    PF-->>V: 何もしない
-  else kind = 'nav'
-    PF->>R: router.push(item.to)
-  else kind = 'sheet'
-    PF->>PF: activeSheet = item、sheetOpen = true
-    PF-->>U: ボトムシート（item.entries）を表示
-    U->>V: シートの項目を押す
-    V->>PF: onSheetEntryClick(entry)
-    PF->>PF: sheetOpen = false
-    alt entry.to あり
-      PF->>R: router.push(entry.to)
-    else entry.onClick あり
-      PF->>L: entry.onClick()
+  U->>F: フッターの項目を押す
+  alt disabled
+    F-->>U: 押せない
+  else FooterHome / FooterNav
+    F->>R: router.push(to)
+  else FooterAction
+    F->>L: @click → ページの関数（onSearch など）
+  else FooterSheet
+    F->>F: useFooterSheet().onOpen() … open = true
+    F-->>U: ボトムシート（中の SheetItem）を表示
+    U->>S: シートの行を押す
+    S->>F: useSheetItem().onClick() … close()（open = false）
+    alt to あり
+      S->>R: router.push(to)
+    else to なし
+      S->>L: @click → ページの関数
     end
-  else kind = 'action'
-    PF->>L: item.onClick()
   end
 ```
 
 **例外・分岐**
-- 6 個目以降の項目は表示しない（開発時のみコンソールに警告）。
+- 並べるのは最大 5 個（6 個以上は 5 個目を FooterSheet にまとめる）。

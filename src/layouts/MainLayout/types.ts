@@ -1,72 +1,18 @@
 /**
- * MainLayout（全画面共通のレイアウト。header / main / footer。方針書 4 章）で使う型と定数。
+ * MainLayout（全画面共通のレイアウト。header / main / footer。方針書 4 章）の部品で使う型と定数。
  *
- * ページ（`features/<業務>/pages/.../index.vue`）や画面ロジック（`composables/useXxx.ts`）は、
- * フッター項目の型 {@link FooterItem} をここから import する。
+ * ページは型を import しなくてよい（部品をテンプレートに並べるだけ）。部品の props の型と、
+ * フッターのボトムシート（FooterSheet）が中の行（SheetItem）に渡す値の型を置く。
  *
  * @packageDocumentation
  */
+import type { InjectionKey } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
-/** ボトムシートに並べるメニュー 1 行（`kind: 'sheet'` の `entries` の 1 要素） */
-export interface FooterSheetEntry {
-  /** 行頭のアイコン（mdi-xxx）。選択中の印（mdi-check）などに使う */
-  icon?: string
-  /** 行の文言 */
-  label: string
-  /** 遷移先（to と onClick はどちらか一方） */
-  to?: RouteLocationRaw
-  /** 押したときの処理（to と onClick はどちらか一方）。シートを閉じてから呼ばれる */
-  onClick?: () => void
-}
-
-/**
- * フッター項目 1 つ（方針書 4.6）。`kind` で 3 種類に分かれる。
- *
- * | kind | 押したとき | 固有の項目 |
- * | --- | --- | --- |
- * | `nav` | `to` へ画面遷移 | `to` |
- * | `sheet` | ボトムシートでメニューを開く | `title`（シートの見出し）・`entries`（メニュー行） |
- * | `action` | 画面の関数 `onClick` を実行 | `onClick`・`emphasis`（主操作）・`loading` |
- *
- * 共通の項目は `icon`（mdi-xxx）・`label`（アイコン下の小さな文言）・`disabled`（押せなくする）。
- * 画面の `.ts` で `computed<FooterItem[]>` として定義し、MainLayout の `footerItems` に渡す。最大 5 個。
- *
- * @example
- * ```ts
- * const footerItems = computed<FooterItem[]>(() => [
- *   homeItem,
- *   { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
- *   { kind: 'action', icon: 'mdi-magnify', label: '検索', emphasis: true, loading: loading.value, onClick: onSearch },
- * ])
- * ```
- */
-export type FooterItem =
-  | { kind: 'nav'; icon: string; label: string; to: RouteLocationRaw; disabled?: boolean }
-  | { kind: 'sheet'; icon: string; label: string; title?: string; entries: FooterSheetEntry[]; disabled?: boolean }
-  | {
-      kind: 'action'
-      icon: string
-      label: string
-      /** 主な操作。アイコンを primary 色にする（1 画面 1 つまで） */
-      emphasis?: boolean
-      disabled?: boolean
-      /** 処理中の表示（アイコンがくるくる回り、押せなくなる） */
-      loading?: boolean
-      /** 押したときに呼ぶ画面の関数 */
-      onClick: () => void
-    }
-
-/** フッターに並べられる項目の最大数。これを超えた分は表示しない（開発時は警告を出す） */
+/** フッターに並べる項目の目安の最大数（見た目が崩れないように 5 個まで。方針書 4.6） */
 export const FOOTER_MAX_ITEMS = 5
 
-/** MainFooter の props */
-export interface MainFooterProps {
-  /** フッター項目（先頭から最大 {@link FOOTER_MAX_ITEMS} 個を表示） */
-  items: FooterItem[]
-}
-
-/** MainHeader の props（全画面共通のヘッダー。MainLayout がそのまま渡す） */
+/** MainHeader の props（全画面共通のヘッダー） */
 export interface MainHeaderProps {
   /** ヘッダーのタイトル。省略時は route.meta.title */
   title?: string
@@ -77,6 +23,12 @@ export interface MainHeaderProps {
    */
   showBack?: boolean
   /**
+   * ヘルプボタンを出すか（右上。押すとこの画面のヘルプをダイアログで出す。今は仮実装）
+   *
+   * @defaultValue true
+   */
+  showHelp?: boolean
+  /**
    * true でヘッダー下に進捗バー（callApi の通信中も自動で出る）
    *
    * @defaultValue false
@@ -84,8 +36,63 @@ export interface MainHeaderProps {
   loading?: boolean
 }
 
-/** MainLayout の props（ヘッダーの項目 {@link MainHeaderProps} ＋フッター項目） */
-export interface MainLayoutProps extends MainHeaderProps {
-  /** フッター項目（方針書 4.6）。省略または空ならフッターを出さない */
-  footerItems?: FooterItem[]
+/** フッターの 1 項目に共通の props（アイコン＋小さな文言のボタン） */
+export interface FooterButtonProps {
+  /** アイコン（mdi-xxx） */
+  icon: string
+  /** アイコンの下の小さな文言 */
+  label: string
+  /**
+   * true で押せなくする
+   *
+   * @defaultValue false
+   */
+  disabled?: boolean
 }
+
+/** FooterNav の props（押すと画面遷移するフッター項目） */
+export interface FooterNavProps extends FooterButtonProps {
+  /** 遷移先（`{ name: 'customer-list' }` のようにルート名で書く） */
+  to: RouteLocationRaw
+}
+
+/** FooterAction の props（押すとページの関数を呼ぶフッター項目） */
+export interface FooterActionProps extends FooterButtonProps {
+  /**
+   * 主な操作（検索・保存など）。アイコンを primary 色にする（1 画面 1 つまで）
+   *
+   * @defaultValue false
+   */
+  primary?: boolean
+  /**
+   * 処理中の表示（アイコンがくるくる回り、押せなくなる）
+   *
+   * @defaultValue false
+   */
+  loading?: boolean
+}
+
+/** FooterSheet の props（押すとボトムシートでメニューを開くフッター項目） */
+export interface FooterSheetProps extends FooterButtonProps {
+  /** シートの見出し（省略すると出さない） */
+  title?: string
+}
+
+/** SheetItem の props（ボトムシートのメニュー 1 行） */
+export interface SheetItemProps {
+  /** 行の文言 */
+  label: string
+  /** 行頭のアイコン（mdi-xxx）。選択中の印（mdi-check）などに使う */
+  icon?: string
+  /** 遷移先（省略すると遷移せず、click だけを知らせる） */
+  to?: RouteLocationRaw
+}
+
+/** FooterSheet が中の SheetItem に渡すもの（provide / inject） */
+export interface FooterSheetContext {
+  /** シートを閉じる（行を押したときに SheetItem が呼ぶ） */
+  close: () => void
+}
+
+/** FooterSheet → SheetItem の受け渡しに使うキー */
+export const FOOTER_SHEET_KEY: InjectionKey<FooterSheetContext> = Symbol('footerSheet')

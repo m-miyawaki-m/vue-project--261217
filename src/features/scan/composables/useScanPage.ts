@@ -5,7 +5,6 @@
  */
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import type { FooterItem } from '@/layouts/MainLayout/types'
 import { useNotify } from '@/shared/notify/useNotify'
 import { getEngine } from '@/shared/scan/engines'
 import { useScanStore } from '@/shared/scan/scanStore'
@@ -34,7 +33,13 @@ const POWER_LABELS: Record<RfidPower, string> = { high: '強', middle: '中', lo
  * - `deviceLabel` / `deviceError` … 使っているデバイスの表示、使えないときのメッセージ
  * - `rfidRunning` … RFID の連続読み取り中か
  * - `editingIndex` … OCR の手直し中の行の位置（なければ null）
- * - `footerItems` … フッター項目（キャンセル／読み取り／確定または紐づけへ／RFID の出力設定）
+ * - `scanning` … 1 回読み取りの最中か（「読み取り」を処理中表示にする）
+ * - `scanButton` … 「読み取り」ボタンのアイコンと文言（RFID は「開始」「停止」に変わる）
+ * - `isLink` … 紐づけ画面へ進む読み取りか（「確定」の代わりに「紐づけへ」を出す）
+ * - `canConfirm` … 「確定」「紐づけへ」を押せるか（読み取り中でなく、結果が 1 件以上）
+ * - `showPower` / `powerTitle` / `powerOptions` … RFID の出力設定を出すか、シートの見出し、選択肢（選択中は check）
+ * - `onCancel()` / `onScan()` / `onConfirm()` … フッターの「キャンセル」「読み取り」「確定（紐づけへ）」
+ * - `onPower(power)` … 「その他」で出力を選んだとき
  * - `scanItemKind(item)` … 一覧の 2 行目に出す種類
  * - `onRemove(index)` … 行を消す
  * - `onRowClick(index)` … 行を押したとき（OCR の行なら手直しの開始・終了）
@@ -75,8 +80,24 @@ export function useScanPage() {
   const countText = computed(() =>
     rfidRunning.value ? `読み取り中… ${items.value.length} 件` : `読み取り結果 ${items.value.length} 件`,
   )
-  /** フッター項目（モード・読み取り中かどうかで作り直す。buildFooter） */
-  const footerItems = computed<FooterItem[]>(() => buildFooter())
+  /** 「読み取り」ボタンのアイコンと文言（RFID は読み取り中かどうかで「開始」「停止」に変わる） */
+  const scanButton = computed(() => scanButtonOf(mode.value, rfidRunning.value))
+  /** 紐づけ画面へ進む読み取りか（「確定」の代わりに「紐づけへ」を出す） */
+  const isLink = !!request.link
+  /** 「確定」「紐づけへ」を押せるか（読み取り中でなく、結果が 1 件以上） */
+  const canConfirm = computed(() => !busy.value && items.value.length > 0)
+  /** RFID の出力設定（「その他」）を出すか。呼び出し元が初期値を渡した業務の RFID モードだけ（12.6） */
+  const showPower = computed(() => mode.value === 'rfid' && !!request.rfidPower)
+  /** 出力設定のシートの見出し（今の出力を出す） */
+  const powerTitle = computed(() => `出力（現在: ${POWER_LABELS[rfidPower.value ?? 'high']}）`)
+  /** 出力の選択肢（選択中の行に check を付ける） */
+  const powerOptions = computed(() =>
+    (Object.keys(POWER_LABELS) as RfidPower[]).map((p) => ({
+      value: p,
+      label: `出力 ${POWER_LABELS[p]}`,
+      icon: p === rfidPower.value ? 'mdi-check' : undefined,
+    })),
+  )
 
   // 4. 関数
   /**
@@ -170,35 +191,12 @@ export function useScanPage() {
   }
 
   /**
-   * フッター項目を作る（モード・読み取り中かどうかで変わる）。
+   * 「その他」で RFID の出力を選んだとき。次に読み取りを開始するときから使う。
    *
-   * @returns フッター項目
+   * @param power - 選んだ出力
    */
-  function buildFooter(): FooterItem[] {
-    const button = scanButtonOf(mode.value, rfidRunning.value)
-    const list: FooterItem[] = [
-      { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: onCancel },
-      { kind: 'action', ...button, emphasis: true, loading: scanning.value, disabled: scanning.value || !!deviceError.value, onClick: () => void onScan() },
-      request.link
-        ? { kind: 'action', icon: 'mdi-link-variant', label: '紐づけへ', disabled: busy.value || items.value.length === 0, onClick: onConfirm }
-        : { kind: 'action', icon: 'mdi-check', label: '確定', disabled: busy.value || items.value.length === 0, onClick: onConfirm },
-    ]
-    // 出力の設定は、呼び出し元が初期値を渡した業務の RFID モードだけ（12.6）
-    if (mode.value === 'rfid' && request.rfidPower) {
-      list.push({
-        kind: 'sheet',
-        icon: 'mdi-dots-horizontal',
-        label: 'その他',
-        title: `出力（現在: ${POWER_LABELS[rfidPower.value ?? 'high']}）`,
-        disabled: rfidRunning.value,
-        entries: (Object.keys(POWER_LABELS) as RfidPower[]).map((p) => ({
-          icon: p === rfidPower.value ? 'mdi-check' : undefined,
-          label: `出力 ${POWER_LABELS[p]}`,
-          onClick: () => (rfidPower.value = p),
-        })),
-      })
-    }
-    return list
+  function onPower(power: RfidPower) {
+    rfidPower.value = power
   }
 
   // 5. ライフサイクル
@@ -220,6 +218,7 @@ export function useScanPage() {
   // 6. return
   return {
     title, mode, modeOptions, showModeToggle, items, busy, countText, deviceLabel, deviceError,
-    rfidRunning, editingIndex, footerItems, scanItemKind, onRemove, onRowClick, onEditDone,
+    rfidRunning, editingIndex, scanning, scanButton, isLink, canConfirm, showPower, powerTitle, powerOptions,
+    scanItemKind, onRemove, onRowClick, onEditDone, onCancel, onScan, onConfirm, onPower,
   }
 }

@@ -5,21 +5,21 @@
 **前提**: RFID モードで、呼び出し元が `rfidPower`（初期値）を渡したときだけ「その他」が出る。読み取り中は無効。
 
 **関係する関数**
-- `useScanPage()` の `buildFooter()`（`kind: 'sheet'` の項目、`POWER_LABELS`）
-- `useMainFooter().onSheetEntryClick`
+- `useScanPage()` の `showPower`・`powerTitle`・`powerOptions`（`POWER_LABELS`）・`onPower`
+- `FooterSheet` / `SheetItem`（`useFooterSheet()` / `useSheetItem()`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>useMainFooter()
+  participant PF as フッター<br>FooterSheet / SheetItem
   participant L as 画面ロジック<br>useScanPage()
 
   U->>PF: 「その他」を押す
   PF-->>U: シート「出力（現在: 強）」、選択中にチェック
   U->>PF: 「出力 中」などを押す
-  PF->>PF: sheetOpen = false
-  PF->>L: entry.onClick() → rfidPower = 'middle'
-  L-->>PF: footerItems を作り直す（タイトル・チェックが変わる）
+  PF->>PF: close()（open = false）
+  PF->>L: @click → onPower('middle')（rfidPower = 'middle'）
+  L-->>PF: powerTitle・powerOptions が変わる（見出し・チェック）
   Note over L: 次の toggleRfid() で start(addItem, { power: rfidPower })
 ```
 

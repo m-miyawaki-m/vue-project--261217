@@ -5,7 +5,6 @@
  */
 import { computed, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
-import type { FooterItem } from '@/layouts/MainLayout/types'
 import { useConfirm } from '@/shared/notify/useConfirm'
 import { useNotify } from '@/shared/notify/useNotify'
 import { toUserMessage } from '@/shared/api/ApiError'
@@ -39,7 +38,10 @@ const NOT_FOUND = 404
  * - `idError` … ID の確認エラー（なければ空文字）
  * - `verifying` / `readingId` … ID の確認中・読み取り中か
  * - `items` … 紐づける読み取り結果
- * - `footerItems` … フッター項目（キャンセル／読み取りに戻る／登録）
+ * - `saving` … 登録中か（「登録」を処理中表示にする）
+ * - `canSave` … 登録できるか（ID の確認済み・紐づける値が 1 件以上・登録中でない）
+ * - `onCancel()` / `onBackToScan()` / `onSave()` … フッターの「キャンセル」「読み取りに戻る」「登録」
+ * - `onClose()` … 業務の処理が見つからないときの「閉じる」。呼び出し元の画面まで戻る
  * - `scanItemKind(item)` … 一覧の 2 行目に出す種類
  * - `onVerify()` … ID を確認する（入力欄の確定時）
  * - `onReadId()` … ID をバーコードで読み取り、確認まで行う
@@ -77,17 +79,6 @@ export function useLinkPage() {
   const title = handler ? `${idLabel}に紐づけ` : '紐づけ'
   /** 登録できるか（ID の確認済み・紐づける値が 1 件以上・登録中でない） */
   const canSave = computed(() => !!verifiedName.value && items.value.length > 0 && !saving.value)
-  /** フッター項目（キャンセル／読み取りに戻る／登録）。業務の処理が見つからないときは「閉じる」だけ */
-  const footerItems = computed<FooterItem[]>(() =>
-    handler
-      ? [
-          { kind: 'action', icon: 'mdi-close', label: 'キャンセル', onClick: () => void onCancel() },
-          { kind: 'action', icon: 'mdi-barcode-scan', label: '読み取りに戻る', disabled: saving.value, onClick: onBackToScan },
-          { kind: 'action', icon: 'mdi-content-save', label: '登録', emphasis: true, loading: saving.value, disabled: !canSave.value, onClick: () => void onSave() },
-        ]
-      : [{ kind: 'action', icon: 'mdi-close', label: '閉じる', onClick: () => router.go(BACK_TO_CALLER) }],
-  )
-
   // 4. 関数
   /** ID を確認する。確認中に ID が書き換えられたら結果を捨てる */
   async function onVerify() {
@@ -143,6 +134,11 @@ export function useLinkPage() {
     router.back()
   }
 
+  /** 閉じる（業務の処理が見つからないとき）。読み取り画面を開いた画面まで戻る */
+  function onClose() {
+    router.go(BACK_TO_CALLER)
+  }
+
   /** 登録。成功したら知らせて呼び出し元まで戻る */
   async function onSave() {
     if (!handler || !canSave.value) return
@@ -179,6 +175,6 @@ export function useLinkPage() {
   // 6. return
   return {
     title, idLabel, hasHandler: !!handler, idValue, verifiedName, idError, verifying, readingId, items,
-    footerItems, scanItemKind, onVerify, onReadId, onRemove,
+    saving, canSave, scanItemKind, onVerify, onReadId, onRemove, onCancel, onBackToScan, onSave, onClose,
   }
 }
