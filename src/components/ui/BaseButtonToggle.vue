@@ -4,7 +4,7 @@
  *
  * 2〜4 個の選択肢を横並びのボタンで選ぶ（読み取り画面のモード切替など）。必ずどれか 1 つが選ばれた状態になる（mandatory）。
  */
-import type { SelectOption } from '@/shared/types'
+import type { SelectOption } from './types'
 
 defineProps<{
   /** 選択肢（title=表示文言 / value=選んだときの値） */

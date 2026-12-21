@@ -13,10 +13,12 @@
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
 | レイアウト継承 | 共通レイアウト `MainLayout.vue`（header / main / footer）で各ページを**ラップ**する方式。header は `MainHeader`（戻る＋タイトル）、footer は `MainFooter`、main に部品を並べる。必要な画面だけスロットで上書き（4 章） |
 | フッター | 全画面で共通部品 **`MainFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
-| 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
+| 画面の型 | **ページごとにモデル型を 1 つ**（`<業務><画面>Model`）持ち、子・孫にはその一部を v-model で渡す。ページ間は小さな型だけ（検索条件はクエリ、ID は URL）。共通の型は業務の `types.ts` に 1 回だけ書く（6.6）。データ層を分けた後は入力 `XxxInput`・表示 `XxxView` と通信用の型を業務 API で変換する（5.3） |
+| 持ち出し | `layouts/`・`components/ui/`・PoC の業務（start・home・customer）のページ一式は、**vue・vue-router・vuetify だけで動く**（このプロジェクトの通知・通信・ストアを呼ばない）。別のプロジェクトにはフォルダをコピーし、向こうのルーターに `routes.ts` の配列を足すだけで動く（2.1） |
+| 段階 | **今は PoC（ワイヤーフレームの代わり）**。顧客業務は見本データのべた書き（`sampleData.ts`）でストア・通信なし。ストア・業務 API の節（5.3・6.2〜6.4・13 章）はデータ層を分けた後の形（2.2） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）で、その下に**読み取りデバイス層（端末カメラ／外部機器）** を置き、モードごとにどちらを使うかを設定で切り替える。外部機器はメーカー SDK（`.aar`）を**自作の Capacitor プラグイン**で包んで呼ぶ（12.8）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
-| 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
+| 状態管理 | Pinia（読み取り・通知など shared の共通処理）。業務のストアはデータ層を分けるときに作る（PoC の顧客はストアなし。検索条件は URL のクエリで一覧へ渡し、戻るときもクエリで戻す） |
 | 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
 | 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に `pages/`（ページ）・`components/`（業務の部品）・`composables/`（画面ロジック）とストア・API・型をまとめる。業務に属さない画面（start / home / scan / link）も同じ形（2 章） |
 | コメント・仕様書 | Javadoc 相当として **TSDoc**（`/** */` と `@param` `@returns` など）を全ファイルに書き、**`npm run docs`** で仕様書（TS は TypeDoc で HTML／Markdown、Vue コンポーネントは vue-docgen-api で props／emits／slots の一覧）を生成する。抜けは `npm run docs:check` で検出する（16 章） |
@@ -92,7 +94,7 @@ src/
 │     ├─ BaseSelect.vue
 │     ├─ ...
 │     ├─ CardList.vue / .ts     # カード型一覧（全業務の一覧画面で使う。10 章）
-│     └─ AppNotifier.vue / .ts  # スナックバー・確認ダイアログの表示（App.vue に 1 つ）
+│     └─ types.ts               # 部品の小さな型（SelectOption）
 ├─ features/                    # 業務単位（業務どうしは import しない）
 │  ├─ index.ts                  # 業務の登録（main.ts から呼ぶ）
 │  ├─ start/                    # App（最初の画面）
@@ -117,28 +119,29 @@ src/
 │     │  ├─ list/index.vue
 │     │  └─ detail/index.vue    # 表示／編集モードを切り替える詳細画面（11 章）
 │     ├─ components/            # この業務だけで使う部品（UI 部品を組み合わせて作る。6.5）
+│     │  ├─ CustomerConditionForm.vue  # 検索条件の入力欄（子。v-model でモデルの condition を受ける）
+│     │  ├─ CustomerEditForm.vue       # 詳細の編集欄（子。v-model でモデルの input を受ける）
 │     │  └─ CustomerDetailItem.vue
 │     ├─ composables/           # 画面ロジック（ページ 1 つにつき useXxxPage 1 つ。5 章）
 │     │  ├─ useCustomerSearchPage.ts
 │     │  ├─ useCustomerListPage.ts
 │     │  └─ useCustomerDetailPage.ts
-│     ├─ listFields.ts          # 一覧カードに出す項目の定義
-│     ├─ routes.ts              # この業務の 3 ルート
-│     ├─ types.ts               # 画面用入力インターフェース（XxxInput）・画面表示用データインターフェース（XxxView）
-│     ├─ api.ts                 # 業務 API（callApi 経由で通信用メソッドを呼び、画面用の型に変換）
-│     ├─ store.ts               # useCustomerStore（Pinia。データ置き場のみ。6 章）
-│     ├─ link.ts                # 紐づけ処理の登録（12.7）
-│     └─ index.ts               # registerFeatureReset など業務の登録（6.4）
+│     ├─ routes.ts              # この業務の 3 ルート（持ち出し先のルーターにそのまま足せる）
+│     ├─ types.ts               # 共通の型（Customer・CustomerCondition）とページのモデル（6.6）
+│     ├─ condition.ts           # 検索条件の初期値・クエリとの変換・絞り込み
+│     ├─ sampleData.ts          # 見本データ（PoC。データ層を分けるときに api.ts・store.ts に置き換える）
+│     ├─ link.ts                # 紐づけ処理の登録（12.7。見本データで ID を確認）
+│     └─ index.ts               # 業務の登録（紐づけ処理）
 ├─ api/
 │  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。13 章）
-│     ├─ customer.ts            # getCustomers / getCustomer 等
-│     └─ model.ts               # リクエスト／レスポンスの型
+│     └─ mock.ts                # 仮実装の共通処理（待ち時間など。業務の通信用メソッドはデータ層を分けるときに足す）
 └─ shared/                      # 業務共通ロジック（画面を持たない。2 つ以上の業務で使うもの）
    ├─ api/                      # 業務共通の通信ロジック（13 章）
    │  ├─ ApiError.ts            # エラーの共通形
    │  ├─ callApi.ts             # 業務共通ロジック（ローディング・エラー通知・結果の型）
    │  └─ useApiStatus.ts        # 通信中フラグ・エラーメッセージの共有状態（Pinia）
-   ├─ notify/                   # 通知・確認ダイアログ
+   ├─ notify/                   # 通知・確認ダイアログ（読み取り・紐づけ画面などが使う）
+   │  ├─ AppNotifier.vue / .ts  # スナックバー・確認ダイアログの表示（App.vue に 1 つ）
    │  ├─ notifyStore.ts         # 表示内容の置き場（AppNotifier が表示）
    │  ├─ useNotify.ts           # スナックバー・通知ダイアログ
    │  └─ useConfirm.ts          # 確認ダイアログ
@@ -167,8 +170,7 @@ src/
    ├─ link/                     # 紐づけ（12.7）
    │  ├─ types.ts               # LinkRequest / LinkHandler
    │  └─ linkHandlers.ts        # 業務ごとの紐づけ処理の登録先
-   ├─ rules.ts
-   └─ types.ts
+   └─ rules.ts
 
 ```
 
@@ -179,6 +181,24 @@ src/
 - **業務の部品**は `features/<業務>/components/`。2 つ以上の業務で使う部品は `components/ui/`、ロジックは `shared/` に置く。
 - 業務を追加するときは `features/<業務名>/` をコピーして作り、`router/routes.ts` に登録し、メニュー（`features/home/pages/index.vue`）にボタンを 1 つ足すだけで済む形にする。
 - `features/A` から `features/B` を import しない（共通化したいものは `components/ui/`・`shared/` へ。読み取り・紐づけの画面は `features/scan`・`features/link` にあるが、他の業務からはルート名で開くだけで import しない）。
+
+### 2.1 持ち出せる範囲（別のプロジェクトへコピーして動かす）
+
+ユーザー指示（2026-12-21）: 「他のプロジェクトに layout と pages と components/ui を持っていって動くレベル。プロジェクト独自の関数呼び出しは不要にしたい。vue-router は向こうのものに設定を足すぐらい」。
+
+- **持ち出せるもの**: `src/layouts/`・`src/components/ui/`・`src/features/home/`・`src/features/customer/`（`index.ts`・`link.ts` は除く。このプロジェクトの紐づけ画面への登録なので）。`features/start/` も同じ形で持ち出せる。
+- これらは **vue・vue-router・vuetify だけ**を import する（同じフォルダの中、`@/layouts/`・`@/components/ui/` は可）。`@/shared/`（通知・通信・読み取り）・`@/router/`・`@/api/`・pinia は使わない。`npm run check:portable`（`docs:check` の最後でも動く）で確かめる。
+- そのため、ヘルプのダイアログは MainHeader の中に持ち、PoC の画面の通知はページに置いた `BaseSnackbar` に出す。ヘッダーの進捗バーはページが `loading` で渡す（通信中を自動では拾わない）。
+- 受け側に必要なもの: Vue 3.5・Vuetify 4（mdi アイコン）・vue-router 4、`@` → `src` の別名（vite と tsconfig）、`<v-app>` の中に `<router-view>`、ルート名 `home` の画面（FooterHome・戻る先がないときに使う）。読み取り画面（ルート名 `scan`）を持っていかないときは、メニューと顧客コード欄の読み取りボタンを外す。
+- ルートは各業務の `routes.ts` の配列（`homeRoutes`・`customerRoutes`）を向こうのルーターの `routes` に足すだけ。手順は [docs/guides/porting.md](guides/porting.md)。
+- `features/scan`・`features/link` は読み取り機器・紐づけの共通処理（`shared/scan`・`shared/link`）に頼るので、持ち出し対象ではない。
+
+### 2.2 今の段階（PoC）
+
+ユーザー判断（2026-12-21）: 「つくりこみというか PoC」「ワイヤーフレームの代用として、このページで何ができる、データは何を表示する、遷移するぐらいが分かればよい。メソッドの作り込みは必要最小限。部品の共通化は必須」。
+
+- 顧客業務は見本データ（`sampleData.ts`）をべた書きし、ストア・業務 API・通信用メソッド・入力チェック・離脱確認は置かない。検索は条件で見本データを絞り込むだけ、保存は画面の値を書き換えて通知するだけ。
+- この方針書の 5.3（Input / View）・6.2〜6.4（ストア）・9〜11 章の雛形のうちストア・業務 API を使う部分・13 章（通信）は、**データ層を分けた後の形**として残している。データ層を分けるときは、`sampleData.ts` を業務 API とストアに置き換え、ページのモデル（6.6）はそのまま使う。
 
 ---
 
@@ -447,6 +467,8 @@ export function useXxxPage(props?: Props) {
 
 ### 5.3 画面の型（画面用入力インターフェース／画面表示用データインターフェース）
 
+> **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
+
 画面で扱うデータは、**入力か表示か**で型を分ける。どちらも `features/<業務>/types.ts` に置く。
 
 | 種類 | 名前 | 用途 | 例 |
@@ -542,6 +564,8 @@ export interface CustomerDetailView {
 
 ### 6.2 ストアはデータ置き場
 
+> **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
+
 - 業務ごとに 1 ストア（`use<業務>Store`、Setup Store 形式）。**中身は getter / setter だけ**にする（ユーザー判断 2026-12-21）。通信・変換・判定は入れない。
 - 持つもの: **読み込んだデータ（レスポンスを View にしたもの: 検索結果・詳細・選択肢）** と、画面をまたいで残したい入力（検索条件・アコーディオンの開閉状態）。
   → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない。
@@ -623,7 +647,7 @@ router.beforeEach((to, from) => {
 
 ### 6.5 親子コンポーネントの受け渡し（ページと部品）
 
-- **値はページ（画面ロジック `useXxxPage()`）が持つ**。Input・View・活性条件をすべて親が管理する（読み込んだデータはストアにあり、ページが `storeToRefs` で読んで部品に渡す）。
+- **値はページ（画面ロジック `useXxxPage()`）が持つ**。ページの値は 1 つのモデル（6.6）にまとめ、活性条件も親が管理する（データ層を分けた後、読み込んだデータはストアにあり、ページが `storeToRefs` で読んで部品に渡す）。
 - **子・孫の値も親の `v-model` で管理する**。部品の階層は 2 段（ページ → 業務の部品 → UI 部品）までを目安にする（孫へは業務の部品が同じ値を `v-model` でそのまま渡すだけ。それ以上深くすると、途中の部品すべてに同じ v-model を書くことになる）。
 - 部品（`features/<業務>/components/` の業務の部品、`components/ui/` の UI 部品）には、親の値を **`v-model`（部品側は `defineModel`）** で渡し、部品の中で値を設定してもらう。部品は props を直接書き換えない（`defineModel` 経由で親の値が変わる）。
 - 部品は自分で値・判定ロジックを持たない。活性／表示の条件は親の `computed` で作って props で渡す。子の中で「この条件なら無効」のような判定をしない。
@@ -633,32 +657,41 @@ router.beforeEach((to, from) => {
   - 押したらすぐ遷移する（一覧カード → 詳細など）: 部品は emit（`@select`）で知らせ、`useXxxPage()` の関数で `router.push` する。`v-model` の値を `watch` して遷移させない（同じ項目を押し直しても値が変わらず動かない、値が残っていたりコードで値を入れたりしただけで遷移してしまうため）。
   - 選んでからフッターの「確定」などで進む: 選択は `v-model` でページが持ち、確定の関数でその値を見て遷移する。
 
-```ts
-// 画面ロジック（useXxxPage）（親）: 活性条件をまとめて computed で持つ
-const fieldState = computed(() => ({
-  staff: { disabled: !searchInput.value.activeOnly },          // 取引中のみのときだけ担当者を選べる
-  search: { disabled: isEmptyCondition(searchInput.value) },   // 条件が空なら検索できない
-}))
-```
-
 ```vue
-<!-- 子には v-model と props で渡すだけ -->
-<BaseSelect v-model="searchInput.staff" label="担当者" :options="staffs" :disabled="fieldState.staff.disabled" />
-
-<!-- 業務の部品も同じ（features/customer/components/CustomerSearchForm.vue の例） -->
-<CustomerSearchForm v-model:input="condition" :field-state="fieldState" />
+<!-- 親（ページ）: モデル 1 つを持ち、その一部を子へ v-model で渡す（features/customer/pages/search/index.vue） -->
+<CustomerConditionForm v-model="model.condition" v-model:open-groups="model.openGroups" :areas="areas" :staffs="staffs" @scan="onScanCode" />
 
 <!-- 押したらすぐ遷移: 操作だけ emit で受け取り、useXxxPage の関数で遷移する -->
-<CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
+<CardList :items="model.rows" :fields="model.fields" item-key="id" @select="onSelect" />
 ```
 
 ```vue
-<!-- features/customer/components/CustomerSearchForm.vue（部品側） -->
+<!-- 子（features/customer/components/CustomerConditionForm.vue）: defineModel で受け、項目ごとに孫（Base〜）へ v-model -->
 <script setup lang="ts">
-/** 検索条件（親のストアの Input。部品の中で値を設定し、親に返る） */
-const input = defineModel<CustomerSearchInput>('input', { required: true })
-defineProps<{ /** 項目ごとの活性条件（親の computed） */ fieldState: FieldState }>()
+/** v-model: 検索条件（ページのモデルの condition） */
+const condition = defineModel<CustomerCondition>({ required: true })
 </script>
+<template>
+  <BaseTextField v-model="condition.name" label="氏名" />
+</template>
+```
+
+活性条件など判定が要るときは、親の `computed` で作って props で渡す（`:disabled="fieldState.staff.disabled"` など）。子の中で判定しない。
+
+### 6.6 ページのモデル（ページごとに型を 1 つ）
+
+ユーザーと決めた形（2026-12-21）: 「v-model まるごとではなく、ページ間のインターフェース（型）を作ってやり取りさせる」。
+
+- **ページの中**: ページごとに、そのページが持つ値をすべてまとめたモデル型を 1 つ作る（`<業務><画面>Model`。例 `CustomerSearchModel`・`CustomerListModel`・`CustomerDetailModel`）。`useXxxPage()` はモデルを 1 つの `ref`（または `computed`）で持って返し、ページはその一部を子へ v-model で渡す。子・孫は自分の型を持たない。
+- **ページの間**: 渡すものだけの小さな型にする。検索 → 一覧は検索条件（`CustomerCondition`）を URL のクエリで、一覧 → 詳細は ID を URL で渡す（`condition.ts` の `conditionToQuery` / `conditionFromQuery`）。
+- **共通の型**: 業務の `types.ts` に 1 回だけ書き（`Customer`・`CustomerCondition`）、各ページのモデルが中に含める（検索モデルの `condition` と一覧モデルの `condition` は同じ型）。
+- 汎用の型（どの業務の検索画面にも使える `SearchPageModel<T>` など）は作らない。業務ごとにモデルの中身（表示項目・選択肢・モード）だけを変える（ユーザーの「おすすめで」に沿って決めた）。
+
+```ts
+// features/customer/types.ts（抜粋）
+export interface CustomerSearchModel { condition: CustomerCondition; openGroups: string[] }
+export interface CustomerListModel { condition: CustomerCondition; rows: Customer[]; fields: CardField<Customer>[] }
+export interface CustomerDetailModel { customer: Customer | undefined; input: Customer | null }
 ```
 
 ---
@@ -677,7 +710,8 @@ defineProps<{ /** 項目ごとの活性条件（親の computed） */ fieldState
 | ストア | `use<業務>Store` / id は業務名 | `useCustomerStore` / `'customer'` |
 | ルート name | `<業務>-<画面種別>`（kebab-case） | `customer-search` |
 | URL | 業務名は kebab-case 英小文字 | `/customer/search` |
-| 画面用入力インターフェース | `<業務><画面>Input`、初期値は `create<型名>()` | `CustomerSearchInput` |
+| ページのモデル | `<業務><画面>Model`（`features/<業務>/types.ts`。6.6） | `CustomerSearchModel`, `CustomerDetailModel` |
+| 画面用入力インターフェース（データ層を分けた後） | `<業務><画面>Input`、初期値は `create<型名>()` | `CustomerSearchInput` |
 | 画面表示用データインターフェース | `<業務><画面/単位>View` | `CustomerListItemView`, `CustomerDetailView` |
 | 通信用の型 | `XxxDto` / `XxxParams` / `XxxResponse`（`api/client/model.ts`） | `CustomerDto` |
 | イベントハンドラ | `on` + 動作 | `onSearch`, `onRowClick` |
@@ -803,6 +837,8 @@ const model = defineModel<T | null>()
 ---
 
 ## 9. サンプル雛形（顧客業務の検索画面）
+
+> **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
 
 ### 9.1 検索条件のグループ化（アコーディオン）
 
@@ -938,6 +974,8 @@ export function useCustomerSearchPage() {
 
 ## 10. 一覧画面（カード型）
 
+> **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
+
 一覧は全業務で共通部品 `CardList` を使う。**どの項目をカードに出すかは画面ごとの定義配列で指定**し、カードを押すと詳細画面へ遷移する。
 
 ### 10.1 表示項目の定義
@@ -1043,6 +1081,8 @@ export function useCustomerListPage() {
 `CardList.vue` は汎用部品なので `<script setup lang="ts" generic="T">` で型引数を受け、ロジック（項目の振り分け、値の整形）は `CardList.ts` の `useCardList(props)` に置く。
 
 ## 11. 詳細画面（表示モード／編集モード）
+
+> **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
 
 詳細画面は **1 画面で「表示モード」と「編集モード」を切り替える**。フッターの「編集」を押すと、画面遷移せずにその場で入力できる状態になる。入力項目がない業務では表示モードだけを使う。
 
@@ -1593,6 +1633,8 @@ public class MainActivity extends BridgeActivity {
 
 ## 13. 通信（業務共通ロジック＋通信用メソッド）
 
+> **今は PoC（2.2）**: 顧客業務は見本データ（`sampleData.ts`）とページのモデル（6.6）で作っていて、この節のストア・業務 API・Input / View は使っていない。この節はデータ層を分けた後の形。
+
 ### 13.1 方針
 
 - 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
@@ -1770,6 +1812,10 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - ページは MainLayout の `#header`・main・`#footer` に部品を置くだけで作る（移植しやすさのため。フッター項目の定義配列は廃止）。header は `MainHeader`（戻る＋ページ名＋ヘルプ）、footer は `FooterHome`・`FooterNav`・`FooterAction`・`FooterSheet`＋`SheetItem`。ヘルプは今はダイアログで「準備中」を出す仮実装（PDF 表示などは未定）（4 章）。
 - メニューはアコーディオン＋遷移だけのボタン（`BaseButton` の `to`）をテンプレートにべた書きする（メニュー定義のデータは持たない）。画面は CSS を足さず Vuetify の部品を並べるだけで作り、データのやり取り・ロジックは最小限、データはべた書きでもよい（データ層は後から分ける。ユーザー判断 2026-12-21）。
 - ストアは getter / setter だけ。読み込んだデータ（レスポンス）はストアに置く。一覧 → 詳細は ID を URL で渡す（6.2）。子・孫の値も親の `v-model` で管理し、部品の階層は 2 段までを目安にする（6.5）。
+- Vuetify 4 に上げる（4.4 系）。アコーディオンの開閉の動き（伸び縮み・見出しの広がり・波紋）は止める（BaseAccordion で Vuetify の props と defaults だけを使う）。
+- 顧客業務は PoC（ワイヤーフレームの代わり）にする。見本データをべた書きし、ストア・通信・入力チェックは置かない（2.2）。
+- `layouts/`・`components/ui/`・PoC の業務のページ一式は、vue・vue-router・vuetify だけで動くようにし、別のプロジェクトへコピーしてルートを足すだけで動かせるようにする（2.1）。
+- ページごとにモデル型を 1 つ持ち、子・孫にはその一部を v-model で渡す。ページ間は小さな型（検索条件はクエリ、ID は URL）だけ。モデルは業務ごとに作り、汎用型にはしない（6.6）。
 
 未決:
 

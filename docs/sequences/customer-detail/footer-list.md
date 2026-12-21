@@ -1,28 +1,14 @@
 # 顧客詳細: 「一覧」（フッター）
 
-**概要**: 一覧画面へ進む（nav）。一覧はストアの検索結果をそのまま出す。
-
-**前提**: 表示モード（編集モードのフッターには「一覧」がない）。
-
-**関係する関数**
-- 詳細ページ（表示モード）の `#footer` の `<FooterNav … :to="{ name: 'customer-list' }" />`
-- `useLeaveGuard()`（`src/shared/navigation/useLeaveGuard.ts`）
+**概要**: FooterNav の `to` で一覧へ進む（条件なし＝全件）。
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>FooterNav
+  participant F as フッター<br>FooterNav
   participant R as ルーター
-  participant G as 離脱ガード<br>useLeaveGuard
-  participant V as 一覧画面
 
-  U->>PF: 「一覧」を押す
-  PF->>R: router.push({ name: 'customer-list' })
-  R->>G: onBeforeRouteLeave
-  G-->>R: isDirty = false（表示モード）なので true
-  R->>V: 一覧を表示（customer-list/show.md）
-  V-->>U: 検索結果のまま
+  U->>F: 「一覧」
+  F->>R: :to="{ name: 'customer-list' }"
+  R-->>U: 顧客一覧（customer-list/show.md）
 ```
-
-**例外・分岐**
-- `push` なので履歴が積まれる（「戻る」で詳細に戻る）。

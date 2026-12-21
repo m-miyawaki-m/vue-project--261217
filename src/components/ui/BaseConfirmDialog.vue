@@ -2,7 +2,7 @@
 /**
  * 確認ダイアログ（`v-dialog` のラッパー。方針書 8.2）。
  *
- * 画面には置かない。AppNotifier が 1 つだけ持ち、`useConfirm()`・`useNotify().alert()` から開かれる。
+ * 開閉は v-model で親が持つ（このプロジェクトでは AppNotifier が `useConfirm()`・`useNotify().alert()` から、MainHeader がヘルプで開く）。
  * 外側をタップしても閉じない（persistent）。どちらかのボタンを押すと ok / cancel を通知する（閉じるのは親）。
  */
 withDefaults(

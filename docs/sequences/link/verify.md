@@ -6,8 +6,7 @@
 
 **関係する関数**
 - `useLinkPage().onVerify`（`src/features/link/composables/useLinkPage.ts`）
-- 顧客の `verify` = `verifyCustomerId()`（`src/features/customer/api.ts`。`callApi(…, { notify: false })`）
-- `getCustomer()`（`src/api/client/customer.ts`。ない ID は 404）
+- 顧客の `verify` = `verifyCustomerId()`（`src/features/customer/link.ts`。PoC なので通信せず、見本データ `customers` から探す。ない ID は 404 の ApiError）
 - `toUserMessage()`（`src/shared/api/ApiError.ts`）
 
 ```mermaid
@@ -15,9 +14,7 @@ sequenceDiagram
   actor U as ユーザー
   participant V as 画面<br>link/pages
   participant L as 画面ロジック<br>useLinkPage()
-  participant A as 業務API<br>verifyCustomerId
-  participant C as callApi
-  participant M as 通信メソッド<br>getCustomer
+  participant A as 顧客の verify<br>verifyCustomerId
 
   U->>V: 「確認」（または ID 欄で Enter）
   V->>L: onVerify()
@@ -27,16 +24,11 @@ sequenceDiagram
   else
     L->>L: verifying = true（確認ボタンがローディング）
     L->>A: handler.verify(id)
-    A->>C: callApi(() => getCustomer(id), { notify: false })
-    C->>M: getCustomer(id)
+    A->>A: customers.find(id)（見本データ）
     alt 見つかった
-      M-->>C: CustomerDto
-      C-->>A: { ok: true }
       A-->>L: { ok: true, data: 氏名 }
     else 見つからない
-      M-->>C: throw ApiError(404)
-      C-->>A: { ok: false, error }（通知しない）
-      A-->>L: { ok: false, error }
+      A-->>L: { ok: false, error: ApiError(404) }
     end
     L->>L: verifying = false
     alt 確認中に ID が書き換えられた
@@ -53,4 +45,4 @@ sequenceDiagram
 ```
 
 **例外・分岐**
-- 通信エラーもスナックバーやダイアログではなく ID 欄のエラーとして出す（`notify: false`）。
+- エラーはスナックバーやダイアログではなく ID 欄のエラーとして出す（データ層を分けて通信にしたら `callApi(…, { notify: false })` で同じ扱いにする）。

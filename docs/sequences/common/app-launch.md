@@ -7,7 +7,7 @@
 **関係する関数**
 - `src/main.ts`（`createApp` → `use(createPinia())` → `use(router)` → `use(vuetify)` → `registerFeatures()` → `mount`）
 - `registerFeatures()`（`src/features/index.ts`）→ `registerCustomerFeature()`（`src/features/customer/index.ts`）
-- `registerFeatureReset()`（`src/router/featureReset.ts`）、`registerLinkHandler()`（`src/shared/link/linkHandlers.ts`）
+- `registerLinkHandler()`（`src/shared/link/linkHandlers.ts`）。`registerFeatureReset()`（`src/router/featureReset.ts`）は今は呼ぶ業務がない（顧客は PoC でストアなし）
 - `installFeatureReset()`（`src/router/featureReset.ts`。ルーター作成時に `beforeEach` を登録）
 
 ```mermaid
@@ -15,7 +15,6 @@ sequenceDiagram
   actor U as ユーザー
   participant Main as main.ts
   participant F as 業務の登録<br>features/index.ts
-  participant FR as featureReset
   participant LH as linkHandlers
   participant R as ルーター
   participant App as App.vue
@@ -25,7 +24,6 @@ sequenceDiagram
   Main->>Main: createApp(App)・Pinia・router・vuetify を use
   Main->>F: registerFeatures()
   F->>F: registerCustomerFeature()
-  F->>FR: registerFeatureReset('customer', 顧客ストアの reset)
   F->>LH: registerLinkHandler('customer', {idLabel, verify, save})
   Main->>App: mount('#app')
   App->>R: router-view

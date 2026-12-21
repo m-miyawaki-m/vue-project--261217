@@ -15,6 +15,9 @@
  *   <BaseAccordionPanel value="basic" title="基本条件" :filled-count="filledCounts.basic">…</BaseAccordionPanel>
  * </BaseAccordion>
  */
+// v-defaults-provider で包むと multiple などの属性が自動で渡らないので、v-expansion-panels へ明示的に渡す
+defineOptions({ inheritAttrs: false })
+
 /** v-model: 開いているパネルの value（multiple のときは配列）。開閉状態は親（ストア）が持つ */
 const model = defineModel<string[] | string | null>()
 
@@ -25,7 +28,7 @@ const noMotion = { 'expand-transition': { disabled: true } }
 <template>
   <!-- 開閉の動きを止める: 伸び縮み=defaults の disabled、見出しの広がり=static、波紋=ripple なし -->
   <v-defaults-provider :defaults="noMotion">
-    <v-expansion-panels v-model="model" variant="accordion" static :ripple="false" class="mb-3">
+    <v-expansion-panels v-model="model" v-bind="$attrs" variant="accordion" static :ripple="false" class="mb-3">
       <template v-for="(_, name) in $slots" #[name]="slotProps">
         <!-- @slot 渡されたスロットを、名前とスロットの値をそのまま v-expansion-panels に転送する（prepend-inner・append など） -->
         <slot :name="name" v-bind="slotProps ?? {}" />

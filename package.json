@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
     "docs": "node scripts/gen-component-docs.mjs && node scripts/gen-logic-docs.mjs && typedoc",
-    "docs:check": "node scripts/gen-component-docs.mjs --check && node scripts/gen-logic-docs.mjs --check && node scripts/check-ts-docs.mjs",
+    "docs:check": "node scripts/gen-component-docs.mjs --check && node scripts/gen-logic-docs.mjs --check && node scripts/check-ts-docs.mjs && node scripts/check-portable.mjs",
+    "check:portable": "node scripts/check-portable.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },

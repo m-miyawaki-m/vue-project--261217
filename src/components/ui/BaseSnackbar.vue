@@ -2,7 +2,7 @@
 /**
  * 画面下の通知（`v-snackbar` のラッパー。方針書 8.2）。
  *
- * 画面には置かない。AppNotifier が 1 つだけ持ち、`useNotify()` の success / error / info で表示される。
+ * 開閉は v-model で親が持つ（このプロジェクトでは AppNotifier が `useNotify()` の success / error / info で出す。PoC の画面は自分で置いて v-model で出す）。
  * 一定時間で自動的に閉じ、× ボタンでも閉じられる。
  */
 withDefaults(

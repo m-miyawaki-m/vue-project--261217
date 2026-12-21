@@ -4,7 +4,7 @@
  *
  * 選択肢を縦に並べて 1 つ選ぶ。選択肢は `SelectOption` の配列で渡す。
  */
-import type { SelectOption } from '@/shared/types'
+import type { SelectOption } from './types'
 
 defineProps<{
   /** 選択肢（title=表示文言 / value=選んだときの値） */

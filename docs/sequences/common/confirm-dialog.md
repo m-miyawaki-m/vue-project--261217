@@ -7,7 +7,7 @@
 **関係する関数**
 - `useConfirm()`（`src/shared/notify/useConfirm.ts`）
 - `useNotifyStore` の `confirm` / `openDialog` / `closeDialog`（`src/shared/notify/notifyStore.ts`）
-- `useAppNotifier().onOk` / `onCancel`（`src/components/ui/AppNotifier.ts`）、`BaseConfirmDialog.vue`
+- `useAppNotifier().onOk` / `onCancel`（`src/shared/notify/AppNotifier.ts`）、`BaseConfirmDialog.vue`
 
 ```mermaid
 sequenceDiagram
