@@ -6,12 +6,12 @@
 
 **関係する関数**
 - `useScanPage()` の `buildFooter()`（`kind: 'sheet'` の項目、`POWER_LABELS`）
-- `usePageFooter().onSheetEntryClick`
+- `useMainFooter().onSheetEntryClick`
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>usePageFooter()
+  participant PF as フッター<br>useMainFooter()
   participant L as 画面ロジック<br>useScanPage()
 
   U->>PF: 「その他」を押す

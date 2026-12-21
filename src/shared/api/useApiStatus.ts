@@ -11,7 +11,7 @@ import { toUserMessage, type ApiError } from './ApiError'
 /**
  * 通信中フラグとエラー通知のストア。
  *
- * `callApi()` が通信の前後で `begin()` / `end()` を呼び、PageLayout が `busy` を見てプログレスバーを出す。
+ * `callApi()` が通信の前後で `begin()` / `end()` を呼び、MainLayout が `busy` を見てプログレスバーを出す。
  * 同時に複数の通信が走っても、実行中の数を数えているので最後の 1 つが終わるまで `busy` は true のまま。
  *
  * @remarks

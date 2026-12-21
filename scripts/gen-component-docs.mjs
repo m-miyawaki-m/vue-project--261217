@@ -110,8 +110,18 @@ function findMissing(rel, doc) {
   return missing
 }
 
+/**
+ * 見出しにする部品名。ページは `pages/.../index.vue` なのでファイル名では区別できず、
+ * フォルダのパス（例: `features/customer/pages/search`）を名前にする
+ */
+function componentName(rel) {
+  const base = path.basename(rel, '.vue')
+  if (base !== 'index') return base
+  return path.dirname(rel).split(path.sep).join('/').replace(/^src\//, '')
+}
+
 function section(rel, doc) {
-  const name = path.basename(rel, '.vue')
+  const name = componentName(rel)
   return [
     `## ${name}`,
     '',
@@ -162,7 +172,7 @@ async function main() {
     '# コンポーネント仕様（props / emits / slots）',
     '',
     '`npm run docs` で `src/**/*.vue` から自動生成したファイルです。手で編集しないでください（方針書 16 章）。',
-    '画面ロジック（`useXxx()`）や Props 型の詳細は、同名の `.ts` の仕様（TypeDoc）を見てください。',
+    '画面ロジック（`composables/useXxxPage.ts`）や Props 型（`types.ts` など）の詳細は、TypeDoc の仕様を見てください。',
     '',
   ].join('\n')
   await mkdir(path.dirname(outFile), { recursive: true })

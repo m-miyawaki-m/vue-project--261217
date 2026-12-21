@@ -5,7 +5,7 @@
 **前提**: handler がある。登録中は無効。
 
 **関係する関数**
-- `useLinkPage().onBackToScan` と `onBeforeRouteLeave`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage().onBackToScan` と `onBeforeRouteLeave`（`src/features/link/composables/useLinkPage.ts`）
 - 読み取り側の引き継ぎ: `useScanPage()` の `items` 初期値（[scan/open.md](../scan/open.md)）
 
 ```mermaid

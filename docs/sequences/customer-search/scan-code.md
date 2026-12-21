@@ -5,14 +5,14 @@
 **前提**: 検索画面を表示中。
 
 **関係する関数**
-- `useCustomerSearchPage().onScanCode`（`src/features/customer/search/CustomerSearchPage.ts`）
+- `useCustomerSearchPage().onScanCode`（`src/features/customer/composables/useCustomerSearchPage.ts`）
 - `openScan()` / `toScanQuery()`（`src/shared/scan/useScan.ts`）
 - `useScanStore().setResult`（`src/shared/scan/scanStore.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>CustomerSearchPage.vue
+  participant V as 画面<br>customer/pages/search
   participant L as 画面ロジック<br>useCustomerSearchPage()
   participant SC as useScan.ts
   participant SS as ストア<br>useScanStore

@@ -5,13 +5,13 @@
 **前提**: Home を表示中。今 `to` があるのは「顧客」だけ（受注・在庫・実績は準備中）。
 
 **関係する関数**
-- `useHomePage().onSelect`（`src/pages/home/HomePage.ts`）
-- `useNotify().info`（`src/composables/useNotify.ts`）
+- `useHomePage().onSelect`（`src/features/home/composables/useHomePage.ts`）
+- `useNotify().info`（`src/shared/notify/useNotify.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>HomePage.vue
+  participant V as 画面<br>home/pages
   participant L as 画面ロジック<br>useHomePage()
   participant R as ルーター
   participant N as 通知<br>notifyStore

@@ -5,12 +5,12 @@
 **前提**: 詳細画面を表示中に、別の顧客の詳細へ遷移した（今のアプリにこの導線はないが、将来の関連顧客リンクなどに備えている）。
 
 **関係する関数**
-- `useCustomerDetailPage()` の `watch(() => props.id, load)`（`src/features/customer/detail/CustomerDetailPage.ts`）
+- `useCustomerDetailPage()` の `watch(() => props.id, load)`（`src/features/customer/composables/useCustomerDetailPage.ts`）
 
 ```mermaid
 sequenceDiagram
   participant R as ルーター
-  participant V as 画面<br>CustomerDetailPage.vue
+  participant V as 画面<br>customer/pages/detail
   participant L as 画面ロジック<br>useCustomerDetailPage()
   participant S as ストア<br>useCustomerStore
 

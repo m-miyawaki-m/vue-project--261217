@@ -5,12 +5,12 @@
 **前提**: 一覧に 1 件以上ある。読み取り中（`busy`）は無効。
 
 **関係する関数**
-- `useScanPage().onRemove`（`src/pages/scan/ScanPage.ts`）
+- `useScanPage().onRemove`（`src/features/scan/composables/useScanPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>ScanPage.vue
+  participant V as 画面<br>scan/pages
   participant L as 画面ロジック<br>useScanPage()
 
   U->>V: 行の削除アイコン（click.stop で行の押下とは別）

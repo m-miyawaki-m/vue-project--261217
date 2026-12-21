@@ -5,7 +5,7 @@
 **前提**: 一覧が 1 件以上で、読み取り中でない（それ以外は無効）。呼び出し元が `link` を指定していない（指定時は [to-link.md](to-link.md)）。
 
 **関係する関数**
-- `useScanPage().onConfirm`（`src/pages/scan/ScanPage.ts`）
+- `useScanPage().onConfirm`（`src/features/scan/composables/useScanPage.ts`）
 - `useScanStore().setResult`、`useScanResult()`（`src/shared/scan/useScan.ts`）
 
 ```mermaid

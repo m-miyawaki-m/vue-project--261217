@@ -5,15 +5,15 @@
 **前提**: 業務の画面から `openScan()` で開かれた（例: [顧客コードの読み取り](../customer-search/scan-code.md)）、または紐づけ画面の「読み取りに戻る」で戻った。
 
 **関係する関数**
-- `useScanPage()`（`src/pages/scan/ScanPage.ts`）、`parseScanQuery()`（`src/shared/scan/useScan.ts`）
-- `useScanDevice(mode, addItem)` の `select`（`watch(mode, …, { immediate: true })`）（`src/pages/scan/useScanDevice.ts`）
+- `useScanPage()`（`src/features/scan/composables/useScanPage.ts`）、`parseScanQuery()`（`src/shared/scan/useScan.ts`）
+- `useScanDevice(mode, addItem)` の `select`（`watch(mode, …, { immediate: true })`）（`src/features/scan/composables/useScanDevice.ts`）
 - `getDevice()`（`src/shared/scan/devices/getDevice.ts`。ブラウザでは `VITE_SCAN_DEVICE=real` でなければ `mockDevice`、Android アプリでは `VITE_SCAN_DEVICE=mock` でなければ設定どおりに実機を選ぶ）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant R as ルーター
-  participant V as 画面<br>ScanPage.vue
+  participant V as 画面<br>scan/pages
   participant L as 画面ロジック<br>useScanPage()
   participant SS as ストア<br>useScanStore
   participant D as useScanDevice

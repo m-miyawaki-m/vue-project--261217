@@ -5,14 +5,14 @@
 **前提**: 編集モードで変更がある（なければボタンは無効）。
 
 **関係する関数**
-- `useCustomerDetailPage().onRevert`（`src/features/customer/detail/CustomerDetailPage.ts`）
+- `useCustomerDetailPage().onRevert`（`src/features/customer/composables/useCustomerDetailPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant PF as フッター
   participant L as 画面ロジック<br>useCustomerDetailPage()
-  participant V as 画面<br>CustomerDetailPage.vue
+  participant V as 画面<br>customer/pages/detail
 
   U->>PF: 「元に戻す」を押す
   PF->>L: onRevert()

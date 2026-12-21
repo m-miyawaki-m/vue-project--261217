@@ -6,13 +6,13 @@
 
 **関係する関数**
 - `CardList.vue` の `emit('select', item)`
-- `useCustomerListPage().onSelect`（`src/features/customer/list/CustomerListPage.ts`）
+- `useCustomerListPage().onSelect`（`src/features/customer/composables/useCustomerListPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant CL as CardList
-  participant V as 画面<br>CustomerListPage.vue
+  participant V as 画面<br>customer/pages/list
   participant L as 画面ロジック<br>useCustomerListPage()
   participant R as ルーター
 

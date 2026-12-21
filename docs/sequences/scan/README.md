@@ -1,6 +1,6 @@
 # 読み取り画面のイベント（全業務共通）
 
-画面: `src/pages/scan/ScanPage.vue` ／ ロジック: `ScanPage.ts` の `useScanPage()`、`useScanDevice.ts`、`scanItems.ts` ／ ルート: `scan`（`/scan?modes=…`、`meta.common`）
+画面: `src/features/scan/pages/index.vue` ／ ロジック: `composables/useScanPage.ts` の `useScanPage()`、`composables/useScanDevice.ts`、`src/shared/scan/scanItems.ts` ／ ルート: `scan`（`/scan?modes=…`、`meta.common`）
 
 呼び出し元がクエリ（`modes`・`initialMode`・`multiple`・`target`・`title`・`linkKind`/`linkId`・`rfidPower`）で動きを切り替える（方針書 12 章）。
 

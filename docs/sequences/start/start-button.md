@@ -5,12 +5,12 @@
 **前提**: App 画面を表示中。
 
 **関係する関数**
-- `useAppStartPage().onStart`（`src/pages/start/AppStartPage.ts`）
+- `useAppStartPage().onStart`（`src/features/start/composables/useAppStartPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>AppStartPage.vue
+  participant V as 画面<br>start/pages
   participant L as 画面ロジック<br>useAppStartPage()
   participant R as ルーター
 

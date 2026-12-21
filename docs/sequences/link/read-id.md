@@ -5,13 +5,13 @@
 **前提**: handler がある。
 
 **関係する関数**
-- `useLinkPage().onReadId`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage().onReadId`（`src/features/link/composables/useLinkPage.ts`）
 - `getEngine('barcode').scan()`（`src/shared/scan/engines/barcodeEngine.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>LinkPage.vue
+  participant V as 画面<br>link/pages
   participant L as 画面ロジック<br>useLinkPage()
   participant E as barcodeEngine
   participant Dev as デバイス

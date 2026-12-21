@@ -1,6 +1,6 @@
 # 顧客詳細のイベント（表示モード／編集モード）
 
-画面: `src/features/customer/detail/CustomerDetailPage.vue` ／ ロジック: `CustomerDetailPage.ts` の `useCustomerDetailPage(props)` ／ ルート: `customer-detail`（`/customer/:id`、`props: true`）
+画面: `src/features/customer/pages/detail/index.vue` ／ ロジック: `composables/useCustomerDetailPage.ts` の `useCustomerDetailPage(props)` ／ ルート: `customer-detail`（`/customer/:id`、`props: true`）
 
 - 表示モードのフッター: ホーム（nav）／一覧（nav）／編集（action・主操作）／電話（action）／その他（sheet）
 - 編集モードのフッター: キャンセル／元に戻す（変更ありのみ）／保存（変更ありのみ・主操作）

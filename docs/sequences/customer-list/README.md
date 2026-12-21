@@ -1,6 +1,6 @@
 # 顧客一覧のイベント
 
-画面: `src/features/customer/list/CustomerListPage.vue` ／ ロジック: `CustomerListPage.ts` の `useCustomerListPage()` ／ 表示項目: `listFields.ts` ／ ルート: `customer-list`
+画面: `src/features/customer/pages/list/index.vue` ／ ロジック: `composables/useCustomerListPage.ts` の `useCustomerListPage()` ／ 表示項目: `listFields.ts` ／ ルート: `customer-list`
 
 フッター: ホーム（nav）／検索（nav）
 

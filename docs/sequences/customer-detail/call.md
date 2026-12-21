@@ -5,7 +5,7 @@
 **前提**: 表示モード。電話番号が未設定（`'-'`）ならボタンは無効。
 
 **関係する関数**
-- `useCustomerDetailPage().onCall`（`src/features/customer/detail/CustomerDetailPage.ts`）
+- `useCustomerDetailPage().onCall`（`src/features/customer/composables/useCustomerDetailPage.ts`）
 
 ```mermaid
 sequenceDiagram

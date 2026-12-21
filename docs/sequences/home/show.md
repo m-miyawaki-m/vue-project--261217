@@ -5,19 +5,19 @@
 **前提**: App 画面の「開始」、またはフッターの「ホーム」から来た。
 
 **関係する関数**
-- `useHomePage()`（`src/pages/home/HomePage.ts`）、`menuItems`（`src/pages/home/menuItems.ts`）
+- `useHomePage()`（`src/features/home/composables/useHomePage.ts`）、`menuItems`（`src/features/home/menuItems.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant R as ルーター
-  participant V as 画面<br>HomePage.vue
+  participant V as 画面<br>home/pages
   participant L as 画面ロジック<br>useHomePage()
 
   R->>V: HomePage を表示（name: 'home'）
   V->>L: useHomePage()
   L-->>V: { menuItems, onSelect }
-  V-->>U: PageLayout（戻るなし・フッターなし）に業務のカードを並べる
+  V-->>U: MainLayout（戻るなし・フッターなし）に業務のカードを並べる
 ```
 
 **例外・分岐**

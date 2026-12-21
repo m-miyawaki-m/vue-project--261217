@@ -5,7 +5,7 @@
 **前提**: handler がある。「確認」ボタン、ID 欄で Enter、初期表示の自動確認、[ID の読み取り](read-id.md) から呼ばれる。
 
 **関係する関数**
-- `useLinkPage().onVerify`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage().onVerify`（`src/features/link/composables/useLinkPage.ts`）
 - 顧客の `verify` = `verifyCustomerId()`（`src/features/customer/api.ts`。`callApi(…, { notify: false })`）
 - `getCustomer()`（`src/api/client/customer.ts`。ない ID は 404）
 - `toUserMessage()`（`src/shared/api/ApiError.ts`）
@@ -13,7 +13,7 @@
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>LinkPage.vue
+  participant V as 画面<br>link/pages
   participant L as 画面ロジック<br>useLinkPage()
   participant A as 業務API<br>verifyCustomerId
   participant C as callApi

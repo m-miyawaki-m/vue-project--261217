@@ -26,9 +26,9 @@
 | 登場人物 | 実体 |
 | --- | --- |
 | ユーザー | 利用者 |
-| 画面 | `XxxPage.vue`（テンプレート。`PageLayout`・`PageFooter`・`Base〜` 部品を含む） |
-| 画面ロジック | `XxxPage.ts` の `useXxxPage()` |
-| フッター | `src/layouts/PageFooter.ts` の `usePageFooter()` |
+| 画面 | `features/<業務>/pages/.../index.vue`（テンプレート。`MainLayout`・`MainFooter`・`Base〜` 部品・業務の部品を含む） |
+| 画面ロジック | `features/<業務>/composables/useXxxPage.ts` の `useXxxPage()` |
+| フッター | `src/layouts/MainLayout/composables/useMainFooter.ts` の `useMainFooter()` |
 | ストア | Pinia ストア（`useCustomerStore`・`useScanStore` など。データ置き場のみ） |
 | 業務API | `src/features/<業務>/api.ts`（通信の呼び出しと型変換） |
 | callApi | `src/shared/api/callApi.ts`（通信中表示・エラー通知の共通処理） |

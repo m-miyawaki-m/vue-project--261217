@@ -5,7 +5,7 @@
 **前提**: 紐づけ画面を表示中。
 
 **関係する関数**
-- `useLinkPage()` の `onBeforeRouteLeave`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage()` の `onBeforeRouteLeave`（`src/features/link/composables/useLinkPage.ts`）
 - `useScanStore().setLink`
 
 ```mermaid

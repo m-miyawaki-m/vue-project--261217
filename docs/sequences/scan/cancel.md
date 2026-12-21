@@ -5,7 +5,7 @@
 **前提**: 読み取り画面を表示中。
 
 **関係する関数**
-- `useScanPage().onCancel`（`src/pages/scan/ScanPage.ts`）
+- `useScanPage().onCancel`（`src/features/scan/composables/useScanPage.ts`）
 
 ```mermaid
 sequenceDiagram

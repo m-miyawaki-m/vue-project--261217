@@ -5,7 +5,7 @@
 **前提**: 外部機器（`external`）を使うモード（RFID 以外）。仮実装の `mockDevice` には `onTrigger` がないため、今は動かない。
 
 **関係する関数**
-- `useScanDevice().select`（`device.onTrigger(onTrigger)` を購読）／`release`（`src/pages/scan/useScanDevice.ts`）
+- `useScanDevice().select`（`device.onTrigger(onTrigger)` を購読）／`release`（`src/features/scan/composables/useScanDevice.ts`）
 - `useScanPage().addItem`（`useScanDevice(mode, addItem)` で渡している）
 
 ```mermaid

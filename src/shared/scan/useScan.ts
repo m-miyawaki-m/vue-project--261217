@@ -71,7 +71,7 @@ export function parseScanQuery(query: LocationQuery): ScanRequest {
 }
 
 /**
- * 読み取り画面を開く（画面 .ts のイベントハンドラから呼ぶ）。
+ * 読み取り画面を開く（画面ロジック useXxx() のイベントハンドラから呼ぶ）。
  *
  * 前回の結果が残っていると誤って受け取ってしまうので、開く前にストアの結果を消す。
  *
@@ -88,7 +88,7 @@ export function openScan(request: ScanRequest): void {
 }
 
 /**
- * 読み取り結果を受け取る（呼び出し元の画面 .ts の setup で呼ぶ）。
+ * 読み取り結果を受け取る（呼び出し元の画面ロジック useXxx() の中で呼ぶ）。
  *
  * 画面に戻ったとき、自分宛て（target が一致）の結果があれば 1 回だけ onResult を呼び、ストアから消す。
  * 画面に戻ったときにはコンポーネントが作り直されているので、`immediate` で setup 直後にも確認する。

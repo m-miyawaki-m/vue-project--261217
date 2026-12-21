@@ -6,12 +6,12 @@
 
 **関係する関数**
 - `useCustomerDetailPage()` の `viewFooter()`（`{ kind: 'nav', to: { name: 'customer-list' } }`）
-- `useLeaveGuard()`（`src/composables/useLeaveGuard.ts`）
+- `useLeaveGuard()`（`src/shared/navigation/useLeaveGuard.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>usePageFooter()
+  participant PF as フッター<br>useMainFooter()
   participant R as ルーター
   participant G as 離脱ガード<br>useLeaveGuard
   participant V as 一覧画面

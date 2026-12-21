@@ -5,8 +5,8 @@
 **前提**: 読み取り画面を表示中（確定・キャンセル・紐づけへ・ヘッダーの戻る・端末の戻る）。
 
 **関係する関数**
-- `useScanPage()` の `onBeforeRouteLeave`（`src/pages/scan/ScanPage.ts`）
-- `useScanDevice()` の `onBeforeUnmount` → `release`（`src/pages/scan/useScanDevice.ts`）
+- `useScanPage()` の `onBeforeRouteLeave`（`src/features/scan/composables/useScanPage.ts`）
+- `useScanDevice()` の `onBeforeUnmount` → `release`（`src/features/scan/composables/useScanDevice.ts`）
 
 ```mermaid
 sequenceDiagram

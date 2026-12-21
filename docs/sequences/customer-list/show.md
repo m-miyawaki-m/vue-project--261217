@@ -5,15 +5,15 @@
 **前提**: [検索](../customer-search/search.md) の成功、または詳細からの戻り。
 
 **関係する関数**
-- `useCustomerListPage()`（`src/features/customer/list/CustomerListPage.ts`）
-- `customerListFields`（`src/features/customer/list/listFields.ts`）
-- `CardList.vue` ／ `useCardList()`（`src/components/CardList.ts`）
+- `useCustomerListPage()`（`src/features/customer/composables/useCustomerListPage.ts`）
+- `customerListFields`（`src/features/customer/listFields.ts`）
+- `CardList.vue` ／ `useCardList()`（`src/components/ui/CardList.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant R as ルーター
-  participant V as 画面<br>CustomerListPage.vue
+  participant V as 画面<br>customer/pages/list
   participant L as 画面ロジック<br>useCustomerListPage()
   participant S as ストア<br>useCustomerStore
   participant CL as CardList

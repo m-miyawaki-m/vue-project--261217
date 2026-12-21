@@ -5,12 +5,12 @@
 **前提**: 一覧に OCR の結果がある。読み取り中（`busy`）は何もしない。
 
 **関係する関数**
-- `useScanPage().onRowClick` / `onEditDone`（`src/pages/scan/ScanPage.ts`）
+- `useScanPage().onRowClick` / `onEditDone`（`src/features/scan/composables/useScanPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>ScanPage.vue
+  participant V as 画面<br>scan/pages
   participant L as 画面ロジック<br>useScanPage()
 
   U->>V: 結果の行を押す

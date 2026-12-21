@@ -5,7 +5,7 @@
 **前提**: 編集モードで変更がある（`isDirty`。変更がなければボタンは無効）。
 
 **関係する関数**
-- `useCustomerDetailPage().onSave` / `backToView`（`src/features/customer/detail/CustomerDetailPage.ts`）
+- `useCustomerDetailPage().onSave` / `backToView`（`src/features/customer/composables/useCustomerDetailPage.ts`）
 - `saveCustomerDetail()` → `loadMasters()`・`toDetailView()`（`src/features/customer/api.ts`）
 - `updateCustomer()`（`src/api/client/customer.ts`）
 - `useCustomerStore().setDetail`、`useNotify().success`
@@ -15,7 +15,7 @@ sequenceDiagram
   actor U as ユーザー
   participant PF as フッター
   participant L as 画面ロジック<br>useCustomerDetailPage()
-  participant V as 画面<br>CustomerDetailPage.vue
+  participant V as 画面<br>customer/pages/detail
   participant S as ストア<br>useCustomerStore
   participant A as 業務API<br>customer/api.ts
   participant C as callApi
