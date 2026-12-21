@@ -20,19 +20,19 @@ export const customerRoutes: RouteRecordRaw[] = [
   {
     path: '/customer/search',
     name: 'customer-search',
-    component: () => import('./search/CustomerSearchPage.vue'),
+    component: () => import('./pages/search/index.vue'),
     meta: { feature: 'customer', title: '顧客検索', parent: 'home' },
   },
   {
     path: '/customer/list',
     name: 'customer-list',
-    component: () => import('./list/CustomerListPage.vue'),
+    component: () => import('./pages/list/index.vue'),
     meta: { feature: 'customer', title: '顧客一覧', parent: 'customer-search' },
   },
   {
     path: '/customer/:id',
     name: 'customer-detail',
-    component: () => import('./detail/CustomerDetailPage.vue'),
+    component: () => import('./pages/detail/index.vue'),
     props: true,
     meta: { feature: 'customer', title: '顧客詳細', parent: 'customer-list' },
   },

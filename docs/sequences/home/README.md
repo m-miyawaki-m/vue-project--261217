@@ -1,6 +1,6 @@
 # Home（メニュー）のイベント
 
-画面: `src/pages/home/HomePage.vue` ／ ロジック: `HomePage.ts` の `useHomePage()` ／ メニュー定義: `menuItems.ts` ／ ルート: `home`
+画面: `src/features/home/pages/index.vue` ／ ロジック: `composables/useHomePage.ts` の `useHomePage()` ／ メニュー定義: `menuItems.ts` ／ ルート: `home`
 
 | イベント | ファイル |
 | --- | --- |

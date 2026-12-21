@@ -5,7 +5,7 @@
 **前提**: handler がある。
 
 **関係する関数**
-- `useLinkPage().onCancel`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage().onCancel`（`src/features/link/composables/useLinkPage.ts`）
 - `useConfirm()`（[共通: 確認ダイアログ](../common/confirm-dialog.md)）
 
 ```mermaid

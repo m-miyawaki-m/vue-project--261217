@@ -5,13 +5,13 @@
 **前提**: 表示モードで詳細を取得済み（未取得なら無効）。
 
 **関係する関数**
-- `usePageFooter().onItemClick` / `onSheetEntryClick`（`src/layouts/PageFooter.ts`）
+- `useMainFooter().onItemClick` / `onSheetEntryClick`（`src/layouts/MainLayout/composables/useMainFooter.ts`）
 - `useCustomerDetailPage().onNotReady`
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>usePageFooter()
+  participant PF as フッター<br>useMainFooter()
   participant L as 画面ロジック<br>useCustomerDetailPage()
   participant N as 通知<br>notifyStore
 

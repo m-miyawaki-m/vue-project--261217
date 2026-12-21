@@ -5,7 +5,7 @@
 **前提**: Home の「顧客」、一覧のフッター「検索」、読み取りからの戻りなどで表示された。
 
 **関係する関数**
-- `useCustomerSearchPage()` の `loadOptions`（`onMounted`）（`src/features/customer/search/CustomerSearchPage.ts`）
+- `useCustomerSearchPage()` の `loadOptions`（`onMounted`）（`src/features/customer/composables/useCustomerSearchPage.ts`）
 - `getCustomerOptions()` → `loadMasters()`（`src/features/customer/api.ts`。マスタは `mastersCache` にキャッシュ）
 - `getCustomerMasters()`（`src/api/client/customer.ts`）
 - `useCustomerStore().setOptions`（`src/features/customer/store.ts`）
@@ -13,7 +13,7 @@
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>CustomerSearchPage.vue
+  participant V as 画面<br>customer/pages/search
   participant L as 画面ロジック<br>useCustomerSearchPage()
   participant S as ストア<br>useCustomerStore
   participant A as 業務API<br>customer/api.ts

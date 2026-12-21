@@ -7,4 +7,4 @@
 - Extract magic numbers into named constants
 - No any type. Use unknown + type guards
 - No console.log in production code（開発時だけの警告は `import.meta.env.DEV` で囲んだ console.warn まで可）
-- このプロジェクトの規約（画面と .ts の分離、Base〜 部品、ストアの役割など）は docs/architecture.md に従う
+- このプロジェクトの規約（ページと composables の分離、Base〜 部品、ストアの役割など）は docs/architecture.md に従う

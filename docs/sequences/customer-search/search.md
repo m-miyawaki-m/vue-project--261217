@@ -5,7 +5,7 @@
 **前提**: 検索画面を表示中。フッターの「検索」を押す、または入力欄で Enter（`v-form` の submit）。
 
 **関係する関数**
-- `useCustomerSearchPage().onSearch` / `openErrorGroups` / `dateOrder`（`src/features/customer/search/CustomerSearchPage.ts`）
+- `useCustomerSearchPage().onSearch` / `openErrorGroups` / `dateOrder`（`src/features/customer/composables/useCustomerSearchPage.ts`）
 - `searchCustomers()`（`src/features/customer/api.ts`。`toApiDate`・`toListItemView` で変換）
 - `getCustomers()`（`src/api/client/customer.ts`）
 - `useCustomerStore().setListItems`
@@ -13,7 +13,7 @@
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>CustomerSearchPage.vue
+  participant V as 画面<br>customer/pages/search
   participant L as 画面ロジック<br>useCustomerSearchPage()
   participant S as ストア<br>useCustomerStore
   participant A as 業務API<br>customer/api.ts

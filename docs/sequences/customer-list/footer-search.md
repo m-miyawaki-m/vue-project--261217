@@ -6,12 +6,12 @@
 
 **関係する関数**
 - `useCustomerListPage()` の `footerItems`（`{ kind: 'nav', to: { name: 'customer-search' } }`）
-- `usePageFooter().onItemClick`（[共通: フッター](../common/footer-item.md)）
+- `useMainFooter().onItemClick`（[共通: フッター](../common/footer-item.md)）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>usePageFooter()
+  participant PF as フッター<br>useMainFooter()
   participant R as ルーター
   participant FR as featureReset<br>beforeEach
   participant V as 検索画面

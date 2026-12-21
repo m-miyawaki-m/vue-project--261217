@@ -4,7 +4,7 @@ export {}
 
 declare module 'vue-router' {
   interface RouteMeta {
-    /** ヘッダーのタイトル（PageLayout の title 省略時に使う） */
+    /** ヘッダーのタイトル（MainLayout の title 省略時に使う） */
     title?: string
     /** 履歴がないときの戻り先（ルート name） */
     parent?: string

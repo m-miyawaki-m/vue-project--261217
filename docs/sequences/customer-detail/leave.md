@@ -5,7 +5,7 @@
 **前提**: 詳細画面を表示中。
 
 **関係する関数**
-- `useLeaveGuard(isDirty)`（`src/composables/useLeaveGuard.ts`。`onBeforeRouteLeave` を登録）
+- `useLeaveGuard(isDirty)`（`src/shared/navigation/useLeaveGuard.ts`。`onBeforeRouteLeave` を登録）
 - `useConfirm()`（[共通: 確認ダイアログ](../common/confirm-dialog.md)）
 
 ```mermaid

@@ -9,15 +9,15 @@
 
 | ケース | 例 | 作るもの | 登録する場所 |
 | --- | --- | --- | --- |
-| **A. 新しい業務を追加する** | メニューの「受注」を実装する | `features/<業務>/` 一式（types / api / store / routes / index / 画面）と `api/client/<業務>.ts` | `features/index.ts`・`router/routes.ts`・`pages/home/menuItems.ts` に 1 行ずつ |
-| **B. 既存の業務に画面を足す** | 顧客に「来店履歴」画面を足す | 画面フォルダ（`.vue`＋`.ts`）と、必要な型・API・ストア項目 | その業務の `routes.ts` に 1 ルート |
-| （C. 業務に属さない共通画面） | 設定画面など | `pages/<画面>/`（`.vue`＋`.ts`＋`routes.ts`） | `router/routes.ts` に 1 行（3.1） |
+| **A. 新しい業務を追加する** | メニューの「受注」を実装する | `features/<業務>/` 一式（types / api / store / routes / index / 画面）と `api/client/<業務>.ts` | `features/index.ts`・`router/routes.ts`・`features/home/menuItems.ts` に 1 行ずつ |
+| **B. 既存の業務に画面を足す** | 顧客に「来店履歴」画面を足す | `pages/<画面>/index.vue`＋`composables/useXxxPage.ts` と、必要な型・API・ストア項目 | その業務の `routes.ts` に 1 ルート |
+| （C. 業務に属さない共通画面） | 設定画面など | `features/<画面>/`（`pages/index.vue`＋`composables/useXxxPage.ts`＋`routes.ts`） | `router/routes.ts` に 1 行（3.1） |
 
 **必ず守ること（方針書の REQUIRED）**
 
-1. 画面は `XxxPage.vue`（テンプレートと呼び出しだけ）と `XxxPage.ts`（`useXxxPage()` にロジック）の 2 ファイルに分ける（5 章）
-2. 画面は `PageLayout` でラップし、フッターは `.ts` の `footerItems` で定義する（4 章）
-3. ボタン・入力欄などは `components/base/` の `Base〜` を使い、`v-btn` 等を直接書かない（8 章）
+1. 画面は `features/<業務>/pages/<画面>/index.vue`（テンプレートと呼び出しだけ）と `features/<業務>/composables/useXxxPage.ts`（ロジック）の 2 ファイルに分ける（2 章・5 章）
+2. 画面は `MainLayout` でラップし、main に部品を並べる。フッターは `useXxxPage()` の `footerItems` で定義する（4 章）
+3. ボタン・入力欄などは `components/ui/` の `Base〜` を使い、`v-btn` 等を直接書かない（8 章）。業務の部品は `features/<業務>/components/` に作り、値は `v-model` で受け取る（6.5）
 4. 通信は `features/<業務>/api.ts` の関数を呼ぶだけ。ストアは値を置くだけ（6 章・13 章）
 5. 型・関数・props などすべてに日本語の TSDoc を書く（16 章）
 
@@ -32,8 +32,8 @@ Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う�
 画面から通信までの呼び出しは、次の順に一方向で流れる。新しい画面でもこの層を崩さない。
 
 ```
-画面 XxxPage.vue        … テンプレートだけ（Base〜部品・PageLayout・CardList）
-  └ 画面ロジック XxxPage.ts（useXxxPage）… 入力チェック、遷移、ストアへの出し入れ、footerItems
+画面 pages/<画面>/index.vue … テンプレートだけ（MainLayout・Base〜部品・業務の部品・CardList）
+  └ 画面ロジック composables/useXxxPage.ts … 入力チェック、遷移、ストアへの出し入れ、footerItems
       ├ ストア features/<業務>/store.ts   … 値の置き場所（state・setter・reset）だけ
       └ 業務 API features/<業務>/api.ts   … callApi で包んで通信し、Input/View ⇔ 通信用の型を変換
           └ 通信用メソッド api/client/<業務>.ts … 今はモック。将来 orval の生成物に置き換え
@@ -47,7 +47,7 @@ Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う�
 | ルート name / URL | `features/<業務>/routes.ts` | `order-search` / `/order/search` |
 | 画面の部分部品 | その画面のフォルダ内 | `features/customer/detail/CustomerDetailItem.vue` |
 
-`features/A` から `features/B` を import しない。2 つ以上の業務で使うものは `components/`・`composables/`・`shared/` に置き、PR に「共通部品の追加」と書く。
+`features/A` から `features/B` を import しない。2 つ以上の業務で使うものは `components/ui/`・`shared/` に置き、PR に「共通部品の追加」と書く。
 
 ---
 
@@ -66,9 +66,16 @@ src/features/order/
 ├─ store.ts                       … useOrderStore（4.5）
 ├─ routes.ts                      … 3 ルート（4.6）
 ├─ index.ts                       … 業務の登録（4.7）
-├─ search/OrderSearchPage.{vue,ts}   （4.8）
-├─ list/OrderListPage.{vue,ts}, listFields.ts（4.9）
-└─ detail/OrderDetailPage.{vue,ts}   （4.10）
+├─ listFields.ts                 … 一覧カードの表示項目（4.9）
+├─ pages/
+│  ├─ search/index.vue           （4.8）
+│  ├─ list/index.vue             （4.9）
+│  └─ detail/index.vue           （4.10）
+├─ composables/
+│  ├─ useOrderSearchPage.ts      （4.8）
+│  ├─ useOrderListPage.ts        （4.9）
+│  └─ useOrderDetailPage.ts      （4.10）
+└─ components/                   … この業務だけで使う部品（必要なときだけ）
 ```
 
 作る順番は **型 → 通信用メソッド → 業務 API → ストア → ルート・登録 → 画面**。下の層から作ると、画面を書くときに型エラーで迷わない。
@@ -100,7 +107,7 @@ export const routes: RouteRecordRaw[] = [
 ```
 
 ```ts
-// src/pages/home/menuItems.ts … メニュー（仮の行があれば to を足すだけ）
+// src/features/home/menuItems.ts … メニュー（仮の行があれば to を足すだけ）
 { icon: 'mdi-cart-outline', title: '受注', subtitle: '検索・一覧・詳細', to: { name: 'order-search' } },
 ```
 
@@ -109,7 +116,7 @@ export const routes: RouteRecordRaw[] = [
 | meta | 何に使うか | 値 |
 | --- | --- | --- |
 | `feature` | 別の業務へ移ったときに前の業務のストアを reset する（方針書 6.4） | 業務名（`'order'`）。業務内の全ルートで同じ値。`index.ts` の `registerFeatureReset('order', …)` と一致させる |
-| `title` | ヘッダーのタイトル（PageLayout の `title` を省略したとき） | `'受注検索'` など |
+| `title` | ヘッダーのタイトル（MainLayout の `title` を省略したとき） | `'受注検索'` など |
 | `parent` | 履歴がないとき（URL 直開き・再読み込み）の「戻る」先 | 1 つ上の画面のルート name。業務の最初の画面は `'home'` |
 | `common` | 読み取り・紐づけのような全業務共通画面。業務を離れたと見なさない | 共通画面だけ `true` |
 
@@ -124,14 +131,14 @@ URL のパラメータ（`/order/:orderNo`）は `props: true` にして、画�
 1. **型**: `features/customer/types.ts` に表示の型（`CustomerVisitView` など）を足す。入力があれば `CustomerVisitInput` と `createCustomerVisitInput()` も
 2. **通信**: `api/client/model.ts` に通信用の型、`api/client/customer.ts` に通信用メソッド（モック）を足す
 3. **業務 API**: `features/customer/api.ts` に `getCustomerVisits(id)` などを足す。`callApi` で包み、View に変換して `ApiResult<T>` を返す（4.4 と同じ形）
-4. **ストア（必要なときだけ）**: 画面をまたいで残したい値（検索条件・結果など）だけ `store.ts` に state と setter を足し、**`reset()` にも初期化を足す**。その画面の中だけで使う値は画面 `.ts` の `ref` で持つ
+4. **ストア（必要なときだけ）**: 画面をまたいで残したい値（検索条件・結果など）だけ `store.ts` に state と setter を足し、**`reset()` にも初期化を足す**。その画面の中だけで使う値は `useXxxPage()` の `ref` で持つ
 5. **ルート**: `features/customer/routes.ts` に 1 件足す。`meta.feature` は `'customer'`、`parent` は戻り先の画面
-6. **画面**: `features/customer/visits/CustomerVisitsPage.{vue,ts}` を作る（雛形は 4.8〜4.10 から近いものを選ぶ）
-7. **入口**: 遷移元の画面に入口を作る。フッターなら `{ kind: 'nav', … to: { name: 'customer-visits', params: { id } } }`、または `.ts` の関数で `router.push(...)`。いまの「準備中」通知（`onNotReady`）を置き換える
+6. **画面**: `features/customer/pages/visits/index.vue` と `features/customer/composables/useCustomerVisitsPage.ts` を作る（雛形は 4.8〜4.10 から近いものを選ぶ）
+7. **入口**: 遷移元の画面に入口を作る。フッターなら `{ kind: 'nav', … to: { name: 'customer-visits', params: { id } } }`、または `useXxxPage()` の関数で `router.push(...)`。いまの「準備中」通知（`onNotReady`）を置き換える
 
 ### 3.1 業務に属さない共通画面（ケース C）
 
-`pages/<画面>/` に `XxxPage.{vue,ts}` と `routes.ts` を作り、`router/routes.ts` に足す（`pages/home/routes.ts` が最小の例）。どの業務からも開く画面なら `meta.common: true` にする（業務のストアが消えないように）。
+`features/<画面>/` に `pages/index.vue`・`composables/useXxxPage.ts`・`routes.ts` を作り、`router/routes.ts` に足す（`features/home/` が最小の例）。どの業務からも開く画面なら `meta.common: true` にする（業務のストアが消えないように）。
 
 ---
 
@@ -315,7 +322,7 @@ export interface OrderDetailView extends OrderListItemView {
 /**
  * 受注業務の業務ロジック（方針書 13.5）。
  * 通信用メソッドを callApi で包んで呼び、画面用の型（Input / View）と通信用の型を変換する。
- * 画面の状態やストアは触らない（結果をストアに入れるのは画面 .ts）。
+ * 画面の状態やストアは触らない（結果をストアに入れるのは画面ロジック composables/useXxxPage.ts）。
  *
  * どの関数も例外を投げず {@link ApiResult} を返す。エラーの通知は callApi が済ませているので、
  * 画面は `if (!result.ok) return` だけでよい。
@@ -482,19 +489,19 @@ export const orderRoutes: RouteRecordRaw[] = [
   {
     path: '/order/search',
     name: 'order-search',
-    component: () => import('./search/OrderSearchPage.vue'),
+    component: () => import('./pages/search/index.vue'),
     meta: { feature: 'order', title: '受注検索', parent: 'home' },
   },
   {
     path: '/order/list',
     name: 'order-list',
-    component: () => import('./list/OrderListPage.vue'),
+    component: () => import('./pages/list/index.vue'),
     meta: { feature: 'order', title: '受注一覧', parent: 'order-search' },
   },
   {
     path: '/order/:orderNo',
     name: 'order-detail',
-    component: () => import('./detail/OrderDetailPage.vue'),
+    component: () => import('./pages/detail/index.vue'),
     props: true,
     meta: { feature: 'order', title: '受注詳細', parent: 'order-list' },
   },
@@ -524,9 +531,9 @@ export function registerOrderFeature(): void {
 }
 ```
 
-### 4.8 検索画面（`src/features/order/search/`）
+### 4.8 検索画面（`pages/search/`・`composables/useOrderSearchPage.ts`）
 
-`OrderSearchPage.ts`
+`features/order/composables/useOrderSearchPage.ts`
 
 ```ts
 /**
@@ -538,8 +545,8 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
+import type { FooterItem } from '@/layouts/MainLayout/types'
+import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { rules, type Rule } from '@/shared/rules'
 import { openScan, useScanResult } from '@/shared/scan/useScan'
 import { searchOrders } from '../api'
@@ -629,7 +636,7 @@ export function useOrderSearchPage() {
 }
 ```
 
-`OrderSearchPage.vue`
+`features/order/pages/search/index.vue`
 
 ```vue
 <script setup lang="ts">
@@ -638,18 +645,18 @@ export function useOrderSearchPage() {
  *
  * 条件は 4 項目なのでアコーディオンでグループ化しない（5 項目以上なら方針書 9.1 のとおりグループに分ける）。
  * 受注番号は入力欄右のアイコンから読み取り画面で読める。フッターの「検索」で入力チェックしてから検索し、一覧へ進む。
- * ロジックは OrderSearchPage.ts（useOrderSearchPage）。
+ * ロジックは composables/useOrderSearchPage.ts（useOrderSearchPage）。
  */
-import PageLayout from '@/layouts/PageLayout.vue'
-import BaseSelect from '@/components/base/BaseSelect.vue'
-import BaseTextField from '@/components/base/BaseTextField.vue'
-import { useOrderSearchPage } from './OrderSearchPage'
+import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import BaseSelect from '@/components/ui/BaseSelect.vue'
+import BaseTextField from '@/components/ui/BaseTextField.vue'
+import { useOrderSearchPage } from '../../composables/useOrderSearchPage'
 
 const { form, condition, statuses, fieldRules, loading, footerItems, onSearch, onScanOrderNo } = useOrderSearchPage()
 </script>
 
 <template>
-  <PageLayout :loading="loading" :footer-items="footerItems">
+  <MainLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
       <BaseTextField
         v-model="condition.orderNo"
@@ -668,13 +675,13 @@ const { form, condition, statuses, fieldRules, loading, footerItems, onSearch, o
         :rules="fieldRules.orderedFrom"
       />
     </v-form>
-  </PageLayout>
+  </MainLayout>
 </template>
 ```
 
-### 4.9 一覧画面（`src/features/order/list/`）
+### 4.9 一覧画面（`pages/list/`・`composables/useOrderListPage.ts`）
 
-`listFields.ts`（カードに出す項目。`role: 'title'` / `'subtitle'` が見出し、それ以外が本文の行）
+`features/order/listFields.ts`（カードに出す項目。`role: 'title'` / `'subtitle'` が見出し、それ以外が本文の行）
 
 ```ts
 /**
@@ -682,8 +689,8 @@ const { form, condition, statuses, fieldRules, loading, footerItems, onSearch, o
  *
  * @packageDocumentation
  */
-import type { CardField } from '@/components/CardList'
-import type { OrderListItemView } from '../types'
+import type { CardField } from '@/components/ui/CardList'
+import type { OrderListItemView } from './types'
 
 /** 受注一覧のカードに出す項目（増減・並べ替えはこの配列だけを変える。方針書 10.1） */
 export const orderListFields: CardField<OrderListItemView>[] = [
@@ -695,7 +702,7 @@ export const orderListFields: CardField<OrderListItemView>[] = [
 ]
 ```
 
-`OrderListPage.ts`
+`features/order/composables/useOrderListPage.ts`
 
 ```ts
 /**
@@ -705,11 +712,11 @@ export const orderListFields: CardField<OrderListItemView>[] = [
  */
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
+import type { FooterItem } from '@/layouts/MainLayout/types'
+import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { useOrderStore } from '../store'
 import type { OrderListItemView } from '../types'
-import { orderListFields } from './listFields'
+import { orderListFields } from '../listFields'
 
 /**
  * 受注一覧画面のロジック。ストアの検索結果をカードで出し、押されたカードの詳細へ進む。
@@ -745,7 +752,7 @@ export function useOrderListPage() {
 }
 ```
 
-`OrderListPage.vue`
+`features/order/pages/list/index.vue`
 
 ```vue
 <script setup lang="ts">
@@ -754,29 +761,29 @@ export function useOrderListPage() {
  *
  * 検索結果をカード型の一覧（CardList）で出し、カードを押すとその受注の詳細へ進む。
  * 検索せずに開いたとき（再読み込みなど）は、0 件ではなく検索を促す表示にする。
- * ロジックは OrderListPage.ts（useOrderListPage）、表示項目は listFields.ts。
+ * ロジックは composables/useOrderListPage.ts（useOrderListPage）、表示項目は features/order/listFields.ts。
  */
-import PageLayout from '@/layouts/PageLayout.vue'
-import CardList from '@/components/CardList.vue'
-import { useOrderListPage } from './OrderListPage'
+import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import CardList from '@/components/ui/CardList.vue'
+import { useOrderListPage } from '../../composables/useOrderListPage'
 
 const { rows, searched, fields, footerItems, onSelect } = useOrderListPage()
 </script>
 
 <template>
-  <PageLayout :footer-items="footerItems">
+  <MainLayout :footer-items="footerItems">
     <!-- 検索せずに開いたとき（再読み込みなど）は 0 件ではなく検索を促す -->
     <v-alert v-if="!searched" type="info" variant="tonal" text="検索画面で条件を指定して検索してください" />
     <CardList v-else :items="rows" :fields="fields" item-key="orderNo" @select="onSelect" />
-  </PageLayout>
+  </MainLayout>
 </template>
 ```
 
-### 4.10 詳細画面（表示のみ。`src/features/order/detail/`）
+### 4.10 詳細画面（表示のみ。`pages/detail/`・`composables/useOrderDetailPage.ts`）
 
 編集が必要な詳細は 5.5 を見る。
 
-`OrderDetailPage.ts`
+`features/order/composables/useOrderDetailPage.ts`
 
 ```ts
 /**
@@ -785,8 +792,8 @@ const { rows, searched, fields, footerItems, onSelect } = useOrderListPage()
  * @packageDocumentation
  */
 import { computed, onMounted, watch } from 'vue'
-import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
+import type { FooterItem } from '@/layouts/MainLayout/types'
+import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { getOrderDetail } from '../api'
 import { useOrderStore } from '../store'
 import type { OrderDetailView } from '../types'
@@ -866,17 +873,17 @@ export function useOrderDetailPage(props: { orderNo: string }) {
 }
 ```
 
-`OrderDetailPage.vue`
+`features/order/pages/detail/index.vue`
 
 ```vue
 <script setup lang="ts">
 /**
  * 受注詳細画面（`/order/:orderNo`。方針書 11 章）。表示のみ。
  *
- * 見出しに顧客名、その下に項目名と値を 1 行ずつ並べる。ロジックは OrderDetailPage.ts（useOrderDetailPage）。
+ * 見出しに顧客名、その下に項目名と値を 1 行ずつ並べる。ロジックは composables/useOrderDetailPage.ts（useOrderDetailPage）。
  */
-import PageLayout from '@/layouts/PageLayout.vue'
-import { useOrderDetailPage } from './OrderDetailPage'
+import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import { useOrderDetailPage } from '../../composables/useOrderDetailPage'
 
 const props = defineProps<{
   /** 受注番号（ルートの :orderNo がそのまま渡る） */
@@ -886,7 +893,7 @@ const { view, rows, footerItems } = useOrderDetailPage(props)
 </script>
 
 <template>
-  <PageLayout :footer-items="footerItems">
+  <MainLayout :footer-items="footerItems">
     <v-card v-if="view" variant="outlined">
       <v-card-item>
         <v-card-title>{{ view.customerName }}</v-card-title>
@@ -898,7 +905,7 @@ const { view, rows, footerItems } = useOrderDetailPage(props)
         </v-list-item>
       </v-list>
     </v-card>
-  </PageLayout>
+  </MainLayout>
 </template>
 ```
 
@@ -909,7 +916,7 @@ const { view, rows, footerItems } = useOrderDetailPage(props)
 ### 5.1 どの画面にも共通する形
 
 ```ts
-// XxxPage.ts の中の順番（方針書 5.2）
+// composables/useXxxPage.ts の中の順番（方針書 5.2）
 export function useXxxPage(props: { id: string }) {
   // 1. 依存（useRouter・ストア・useNotify など）
   // 2. 状態（ref）
@@ -921,13 +928,13 @@ export function useXxxPage(props: { id: string }) {
 ```
 
 ```vue
-<!-- XxxPage.vue: <script setup> は「先頭の説明コメント → import → defineProps → useXxxPage の呼び出し」だけ。<style> は書かない -->
+<!-- pages/<画面>/index.vue: <script setup> は「先頭の説明コメント → import → defineProps → useXxxPage の呼び出し」だけ。<style> は書かない -->
 <script setup lang="ts">
 /**
  * ○○画面（`/xxx`。方針書 n 章）。何を表示し、何ができる画面か。
- * ロジックは XxxPage.ts（useXxxPage）。
+ * ロジックは composables/useXxxPage.ts（useXxxPage）。
  */
-import PageLayout from '@/layouts/PageLayout.vue'
+import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
 import { useXxxPage } from './XxxPage'
 
 const props = defineProps<{
@@ -938,29 +945,29 @@ const { footerItems } = useXxxPage(props)
 </script>
 
 <template>
-  <PageLayout :footer-items="footerItems">…</PageLayout>
+  <MainLayout :footer-items="footerItems">…</MainLayout>
 </template>
 ```
 
 - ストアの値をテンプレートで使うときは `storeToRefs(store)` で取り出す（分割代入しても反応性が切れない）。setter は `store.setXxx()` で呼ぶ
-- ヘッダーのタイトルを状態で変えるときは `PageLayout` に `:title="title"` を渡す（例: 顧客詳細の「（編集中）」）
+- ヘッダーのタイトルを状態で変えるときは `MainLayout` に `:title="title"` を渡す（例: 顧客詳細の「（編集中）」）
 - 通信中のプログレスバーは `callApi` が自動で出す。ボタンの「くるくる」はフッター項目の `loading` で出す
 
 ### 5.2 フッター（`footerItems`。方針書 4.6）
 
 | kind | 使いどころ | 例 |
 | --- | --- | --- |
-| `nav` | 画面遷移 | `homeItem`（`@/layouts/footerPresets`）、`{ kind: 'nav', icon: 'mdi-magnify', label: '検索', to: { name: 'order-search' } }` |
+| `nav` | 画面遷移 | `homeItem`（`@/layouts/MainLayout/footerPresets`）、`{ kind: 'nav', icon: 'mdi-magnify', label: '検索', to: { name: 'order-search' } }` |
 | `action` | 画面の関数を呼ぶ | `{ kind: 'action', icon: 'mdi-content-save', label: '保存', emphasis: true, loading: saving.value, disabled: !isDirty.value, onClick: onSave }` |
 | `sheet` | 押すとボトムシートでメニュー（使用頻度の低い操作をまとめる） | `{ kind: 'sheet', icon: 'mdi-dots-horizontal', label: 'その他', entries: [{ icon: 'mdi-history', label: '履歴', onClick: onHistory }] }` |
 
 - 最大 5 個。主操作（`emphasis: true`）は 1 画面 1 つ。左端は基本 `homeItem`
 - `loading`・`disabled` を状態で変えるときは `computed<FooterItem[]>(() => [...])`、変わらないなら配列のままでよい（一覧の雛形）
-- モードで丸ごと変えるときは関数に分ける（`CustomerDetailPage.ts` の `viewFooter()` / `editFooter()`）
+- モードで丸ごと変えるときは関数に分ける（`composables/useCustomerDetailPage.ts` の `viewFooter()` / `editFooter()`）
 
 ### 5.3 検索画面: 条件が 5 項目以上ならアコーディオン（方針書 9.1）
 
-4 項目以下は 4.8 のように並べるだけ。5 項目以上は 4 項目ずつグループに分け、`BaseAccordion` / `BaseAccordionPanel` で開閉する。開閉状態はストア（`openGroups`）に持つ。実例は `src/features/customer/search/CustomerSearchPage.{ts,vue}`（`conditionGroups`・`filledCounts`・入力チェック NG のグループを開く `openErrorGroups`）をそのまま写す。
+4 項目以下は 4.8 のように並べるだけ。5 項目以上は 4 項目ずつグループに分け、`BaseAccordion` / `BaseAccordionPanel` で開閉する。開閉状態はストア（`openGroups`）に持つ。実例は `src/features/customer/composables/useCustomerSearchPage.ts` と `src/features/customer/pages/search/index.vue`（`conditionGroups`・`filledCounts`・入力チェック NG のグループを開く `openErrorGroups`）をそのまま写す。
 
 選択肢をマスタから取るときは、業務 API にマスタ取得（キャッシュ付き）を置き、画面の `onMounted` で「ストアになければ取得」する（`getCustomerOptions` と `loadOptions` が例）。
 
@@ -972,7 +979,7 @@ const { footerItems } = useXxxPage(props)
 
 ### 5.5 詳細画面: 表示モード⇔編集モード（方針書 11 章）
 
-編集できる詳細は、画面遷移せず 1 画面でモードを切り替える。実例は `src/features/customer/detail/CustomerDetailPage.ts`。要点だけ:
+編集できる詳細は、画面遷移せず 1 画面でモードを切り替える。実例は `src/features/customer/composables/useCustomerDetailPage.ts`。要点だけ:
 
 - 状態: `mode`（`'view' | 'edit'`）、`input`（編集中の値）、`original`（編集開始時の値）。**編集中の値はストアに入れない**（保存に成功した詳細だけ `store.setDetail()`）
 - 編集開始: `create<業務>DetailInput(view)` で `input` と `original` を作る
@@ -1033,9 +1040,9 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 
 ### 5.9 部品が足りないとき
 
-- 使える `Base〜` は `src/components/base/` を見る（一覧は方針書 8.2）。`v-container` `v-row` `v-col` `v-card` `v-list` `v-list-item` `v-alert` `v-divider` `v-form` などレイアウト用は直接使ってよい（8.3）
-- 足りない操作部品（日付ピッカーなど）は `components/base/Base〜.vue` を新しく作る（作り方は方針書 8.4）。PR に「共通部品の追加」と書く
-- その画面だけの表示部品は画面のフォルダに置く（`CustomerDetailItem.vue` のように props で受けて表示するだけにする。方針書 6.5）
+- 使える `Base〜` は `src/components/ui/` を見る（一覧は方針書 8.2）。`v-container` `v-row` `v-col` `v-card` `v-list` `v-list-item` `v-alert` `v-divider` `v-form` などレイアウト用は直接使ってよい（8.3）
+- 足りない操作部品（日付ピッカーなど）は `components/ui/Base〜.vue` を新しく作る（作り方は方針書 8.4）。PR に「共通部品の追加」と書く
+- その業務だけで使う部品は `features/<業務>/components/` に置く（`CustomerDetailItem.vue` のように props で受けて表示するだけ。入力する部品は値を `v-model`（`defineModel`）で受け取り、props を直接書き換えない。方針書 6.5）
 
 ---
 
@@ -1055,9 +1062,10 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 作り終えたら上から順に確かめる。
 
 **構成**
-- [ ] 画面は `XxxPage.vue` と `XxxPage.ts` の 2 ファイル。`.vue` にロジック・`<style>` がない
-- [ ] `PageLayout` でラップし、フッターは `footerItems`（5 個まで、主操作は 1 つ）
+- [ ] 画面は `pages/<画面>/index.vue` と `composables/useXxxPage.ts` の 2 ファイル。`.vue` にロジック・`<style>` がない
+- [ ] `MainLayout` でラップし、フッターは `footerItems`（5 個まで、主操作は 1 つ）
 - [ ] `v-btn` `v-text-field` などを画面で直接使っていない（`Base〜` を使っている）
+- [ ] 業務の部品は `features/<業務>/components/` にあり、値はページから `v-model` で受け取っている（部品が値・判定ロジックを持っていない）
 - [ ] 通信は業務 API 経由（画面から `api/client/` や `callApi` を直接呼んでいない）。画面で通信用の型（`XxxDto`）を import していない
 - [ ] ストアに通信・変換・入力チェックがない。新しい state を足したら `reset()` にも足した
 - [ ] 別の `features/` を import していない

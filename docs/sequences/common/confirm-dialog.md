@@ -5,9 +5,9 @@
 **前提**: `App.vue` に `AppNotifier` が置かれている。ダイアログは同時に 1 つ。
 
 **関係する関数**
-- `useConfirm()`（`src/composables/useConfirm.ts`）
+- `useConfirm()`（`src/shared/notify/useConfirm.ts`）
 - `useNotifyStore` の `confirm` / `openDialog` / `closeDialog`（`src/shared/notify/notifyStore.ts`）
-- `useAppNotifier().onOk` / `onCancel`（`src/components/AppNotifier.ts`）、`BaseConfirmDialog.vue`
+- `useAppNotifier().onOk` / `onCancel`（`src/components/ui/AppNotifier.ts`）、`BaseConfirmDialog.vue`
 
 ```mermaid
 sequenceDiagram

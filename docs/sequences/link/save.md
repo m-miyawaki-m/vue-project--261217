@@ -5,7 +5,7 @@
 **前提**: ID が確認済み、値が 1 件以上、登録中でない（`canSave`）。
 
 **関係する関数**
-- `useLinkPage().onSave`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage().onSave`（`src/features/link/composables/useLinkPage.ts`）
 - 顧客の `save` = `linkCustomerTags()`（`src/features/customer/api.ts`）→ `linkCustomerTags`（`src/api/client/customer.ts`。import 名は `postCustomerTags`）
 
 ```mermaid

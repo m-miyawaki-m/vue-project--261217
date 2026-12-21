@@ -5,7 +5,7 @@
 **前提**: 一覧のカードから来た（`:id` がルートから props で渡る）。
 
 **関係する関数**
-- `useCustomerDetailPage(props)` の `load` / `backToView`（`onMounted`）、算出 `view`（`src/features/customer/detail/CustomerDetailPage.ts`）
+- `useCustomerDetailPage(props)` の `load` / `backToView`（`onMounted`）、算出 `view`（`src/features/customer/composables/useCustomerDetailPage.ts`）
 - `getCustomerDetail()` → `loadMasters()`・`toDetailView()`（`src/features/customer/api.ts`）
 - `getCustomer()`・`getCustomerMasters()`（`src/api/client/customer.ts`）
 - `useCustomerStore().setDetail`
@@ -13,7 +13,7 @@
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>CustomerDetailPage.vue
+  participant V as 画面<br>customer/pages/detail
   participant L as 画面ロジック<br>useCustomerDetailPage()
   participant S as ストア<br>useCustomerStore
   participant A as 業務API<br>customer/api.ts

@@ -1,6 +1,6 @@
 # 顧客検索のイベント
 
-画面: `src/features/customer/search/CustomerSearchPage.vue` ／ ロジック: `CustomerSearchPage.ts` の `useCustomerSearchPage()` ／ ルート: `customer-search`
+画面: `src/features/customer/pages/search/index.vue` ／ ロジック: `composables/useCustomerSearchPage.ts` の `useCustomerSearchPage()` ／ ルート: `customer-search`
 
 フッター: ホーム（nav）／クリア（action）／検索（action・主操作）
 

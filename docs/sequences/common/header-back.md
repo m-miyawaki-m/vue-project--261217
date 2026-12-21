@@ -1,17 +1,17 @@
 # 共通: ヘッダーの「戻る」
 
-**概要**: `PageLayout` の「←」を押すと、履歴があれば 1 つ戻り、なければ `meta.parent`（なければ Home）へ進む。
+**概要**: `MainLayout` の「←」を押すと、履歴があれば 1 つ戻り、なければ `meta.parent`（なければ Home）へ進む。
 
 **前提**: `showBack` が true の画面（App 画面・Home 以外）。
 
 **関係する関数**
-- `usePageLayout().goBack`（`src/layouts/PageLayout.ts`）
+- `useMainHeader().goBack`（`src/layouts/MainLayout/composables/useMainHeader.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>PageLayout.vue
-  participant L as PageLayout.ts<br>usePageLayout()
+  participant V as 画面<br>MainHeader.vue
+  participant L as useMainHeader.ts<br>useMainHeader()
   participant R as ルーター
 
   U->>V: ヘッダーの「←」を押す

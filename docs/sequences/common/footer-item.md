@@ -1,17 +1,17 @@
 # 共通: フッターの項目を押す
 
-**概要**: `PageFooter` は項目の `kind` で動きを振り分ける。nav=画面遷移、sheet=ボトムシートを開く、action=画面ロジックの関数を呼ぶ。
+**概要**: `MainFooter` は項目の `kind` で動きを振り分ける。nav=画面遷移、sheet=ボトムシートを開く、action=画面ロジックの関数を呼ぶ。
 
-**前提**: 画面が `footerItems`（最大 5 個）を `PageLayout` に渡している。`disabled` の項目は押しても何もしない。
+**前提**: 画面が `footerItems`（最大 5 個）を `MainLayout` に渡している。`disabled` の項目は押しても何もしない。
 
 **関係する関数**
-- `usePageFooter().onItemClick` / `onSheetEntryClick`（`src/layouts/PageFooter.ts`）
+- `useMainFooter().onItemClick` / `onSheetEntryClick`（`src/layouts/MainLayout/composables/useMainFooter.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>PageFooter.vue
-  participant PF as フッター<br>usePageFooter()
+  participant V as 画面<br>MainFooter.vue
+  participant PF as フッター<br>useMainFooter()
   participant L as 画面ロジック<br>useXxxPage()
   participant R as ルーター
 

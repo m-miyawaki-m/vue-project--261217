@@ -4,7 +4,7 @@
  * - 完了・軽いエラー → `success()` / `error()` / `info()`（画面下のスナックバー）
  * - 確認・重いエラー → `confirm()` / `alert()`（ダイアログ。結果を await で受け取る）
  *
- * 画面からは `composables/useNotify`・`useConfirm` 経由で使う。表示は App.vue に置いた AppNotifier が 1 か所で行うので、
+ * 画面からは `shared/notify/useNotify`・`useConfirm` 経由で使う。表示は App.vue に置いた AppNotifier が 1 か所で行うので、
  * 画面にダイアログやスナックバーを置かなくてよい。
  *
  * @packageDocumentation

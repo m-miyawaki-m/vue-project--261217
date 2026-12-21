@@ -5,12 +5,12 @@
 **前提**: handler がある。
 
 **関係する関数**
-- `useLinkPage()` の `watch(idValue)`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage()` の `watch(idValue)`（`src/features/link/composables/useLinkPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>LinkPage.vue
+  participant V as 画面<br>link/pages
   participant L as 画面ロジック<br>useLinkPage()
 
   U->>V: ID 欄に入力（v-model）

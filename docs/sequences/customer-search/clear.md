@@ -5,13 +5,13 @@
 **前提**: 検索画面を表示中。
 
 **関係する関数**
-- `useCustomerSearchPage().onClear`（`src/features/customer/search/CustomerSearchPage.ts`）
+- `useCustomerSearchPage().onClear`（`src/features/customer/composables/useCustomerSearchPage.ts`）
 - `useCustomerStore().clearSearchInput`、`createCustomerSearchInput()`（`src/features/customer/types.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>CustomerSearchPage.vue
+  participant V as 画面<br>customer/pages/search
   participant L as 画面ロジック<br>useCustomerSearchPage()
   participant S as ストア<br>useCustomerStore
 

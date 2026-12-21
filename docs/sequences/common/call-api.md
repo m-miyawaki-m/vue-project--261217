@@ -8,7 +8,7 @@
 - `callApi()`（`src/shared/api/callApi.ts`）
 - `useApiStatus` の `begin` / `end` / `notifyError` / `busy`（`src/shared/api/useApiStatus.ts`）
 - `ApiError.from` / `isSevere`、`toUserMessage()`（`src/shared/api/ApiError.ts`）
-- `usePageLayout().busy`（`src/layouts/PageLayout.ts`。進捗バー）
+- `useMainLayout().busy`（`src/layouts/MainLayout/composables/useMainHeader.ts`。進捗バー）
 
 ```mermaid
 sequenceDiagram
@@ -17,7 +17,7 @@ sequenceDiagram
   participant St as useApiStatus
   participant M as 通信メソッド<br>api/client
   participant N as 通知<br>notifyStore
-  participant PL as PageLayout
+  participant PL as MainLayout
 
   A->>C: callApi(() => 通信メソッド(...), options)
   C->>St: begin()（running + 1）

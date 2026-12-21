@@ -5,14 +5,14 @@
 **前提**: [読み取りの「紐づけへ」](../scan/to-link.md) から来た。
 
 **関係する関数**
-- `useLinkPage()`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage()`（`src/features/link/composables/useLinkPage.ts`）
 - `getLinkHandler()`（`src/shared/link/linkHandlers.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant R as ルーター
-  participant V as 画面<br>LinkPage.vue
+  participant V as 画面<br>link/pages
   participant L as 画面ロジック<br>useLinkPage()
   participant SS as ストア<br>useScanStore
   participant LH as linkHandlers

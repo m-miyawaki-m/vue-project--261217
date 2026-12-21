@@ -5,7 +5,7 @@
 **前提**: RFID モード。
 
 **関係する関数**
-- `useScanPage().onScan` → `toggleRfid` / `addItem`（`src/pages/scan/ScanPage.ts`）
+- `useScanPage().onScan` → `toggleRfid` / `addItem`（`src/features/scan/composables/useScanPage.ts`）
 - `rfidEngine.start` / `stop`（`src/shared/scan/engines/rfidEngine.ts`。`seen` で重複をまとめる）
 - `device.start` / `stop`（mock は 400ms ごとにランダムなタグを送る）
 

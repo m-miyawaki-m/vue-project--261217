@@ -5,10 +5,10 @@
 **前提**: RFID 以外のモード。デバイスが使える（`deviceError` なし）。
 
 **関係する関数**
-- `useScanPage().onScan` / `addItem`（`src/pages/scan/ScanPage.ts`）
+- `useScanPage().onScan` / `addItem`（`src/features/scan/composables/useScanPage.ts`）
 - `getEngine()`（`src/shared/scan/engines/index.ts`）、`barcodeEngine` / `qrEngine` / `ocrEngine` の `scan()`（`normalizeFormat`・`normalizeOcrText`）
 - `getDevice()` → `device.scan(mode)`（mock は 800ms 後にサンプルを順に返す）
-- `addScanItem()`（`src/pages/scan/scanItems.ts`）
+- `addScanItem()`（`src/shared/scan/scanItems.ts`）
 
 ```mermaid
 sequenceDiagram

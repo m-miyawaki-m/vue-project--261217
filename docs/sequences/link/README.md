@@ -1,6 +1,6 @@
 # 紐づけ画面のイベント（全業務共通）
 
-画面: `src/pages/link/LinkPage.vue` ／ ロジック: `LinkPage.ts` の `useLinkPage()` ／ ルート: `link`（`meta.common`）
+画面: `src/features/link/pages/index.vue` ／ ロジック: `composables/useLinkPage.ts` の `useLinkPage()` ／ ルート: `link`（`meta.common`）
 
 読み取り画面の「紐づけへ」から来る。業務ごとの処理（ID の名前・確認・登録）は `LinkHandler` として登録したもの（顧客は `src/features/customer/link.ts`）を使う（方針書 12.7）。
 

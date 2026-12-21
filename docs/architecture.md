@@ -8,16 +8,17 @@
 | UI 部品 | **Vuetify のコンポーネントのみ**。独自 CSS・他 UI ライブラリは原則禁止（Vuetify のユーティリティクラスで調整） |
 | 画面遷移 | `App（起動画面）→ Home（メニュー）→ 業務（検索 → 一覧 → 詳細）`。vue-router（Capacitor 前提で hash 履歴） |
 | 画面サイズ | スマホ縦画面（幅 360〜430px）を基準に作る。PC で開いても幅 430px に固定して中央表示 |
-| スクリプト分離 | 画面 `Xxx.vue` と同名の `Xxx.ts` を 1 対 1 で置き、ロジックは `useXxx()` 関数として `.ts` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxx()` 呼び出しだけ |
+| スクリプト分離 | ページは `features/<業務>/pages/<画面>/index.vue`、そのロジックは `features/<業務>/composables/useXxxPage.ts` の `useXxxPage()` に書く。`.vue` 側はマクロ（`defineProps` 等）と `useXxxPage()` 呼び出しだけ（5 章） |
+| 部品との受け渡し | 値はページ（`useXxxPage()`）が持ち、業務の部品（`features/<業務>/components/`）には `v-model`（`defineModel`）で渡す。部品は値もロジックも持たない。emit は「押した」などの操作を知らせるときだけ（6.5） |
 | UI 部品のラップ | ボタン・トグル・プルダウン・入力欄などは **Vuetify 部品をラップした共通部品（`Base〜`）** を画面に配置する。画面から `v-btn` 等を直接使わない（8 章） |
-| レイアウト継承 | 共通レイアウト `PageLayout.vue`（header / main / footer）で各画面を**ラップ**する方式。既定のヘッダー（戻る＋タイトル）を持ち、必要な画面だけスロットで上書き |
-| フッター | 全画面で共通部品 **`PageFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
+| レイアウト継承 | 共通レイアウト `MainLayout.vue`（header / main / footer）で各ページを**ラップ**する方式。header は `MainHeader`（戻る＋タイトル）、footer は `MainFooter`、main に部品を並べる。必要な画面だけスロットで上書き（4 章） |
+| フッター | 全画面で共通部品 **`MainFooter` を 1 つだけ**使う。中身は画面ごとに「フッター項目の定義配列」で指定し、**アイコンで画面遷移／メニューをボトムシートで表示／ボタン（検索等）** の 3 種類を組み合わせられる。見た目はアイコン主体で**最大 5 個**（4.6） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
 | 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる）。表示項目は画面ごとの定義配列で自由に指定し、カード押下で詳細へ遷移 |
 | 読み取り | バーコード・QR・OCR・RFID は**共通の読み取り画面 1 つ**（`/scan`）。呼び出し元のパラメータで使えるモードを切り替える。プレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。読み取り処理はモード別の `.ts`（今は仮実装）で、その下に**読み取りデバイス層（端末カメラ／外部機器）** を置き、モードごとにどちらを使うかを設定で切り替える。外部機器はメーカー SDK（`.aar`）を**自作の Capacitor プラグイン**で包んで呼ぶ（12.8）。読み取った値を ○○ID に紐づける**共通の紐づけ画面**もある（12 章） |
 | 状態管理 | Pinia。業務ごとに 1 ストア（検索条件・検索結果を保持し、一覧→検索に戻っても条件が残る） |
 | 通信 | 業務ロジック（業務 API）からは**通信用メソッドを呼び出すだけ**にし、呼び出しは業務共通ロジック `callApi()` で包む。通信用メソッドは将来 orval 生成クライアントに置き換える前提で、**今は orval を導入せず仮実装（モック）** を置く（13 章） |
-| 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に画面・ストア・API・型をまとめる |
+| 構成 | 業務単位のフォルダ（`src/features/<業務名>/`）に `pages/`（ページ）・`components/`（業務の部品）・`composables/`（画面ロジック）とストア・API・型をまとめる。業務に属さない画面（start / home / scan / link）も同じ形（2 章） |
 | コメント・仕様書 | Javadoc 相当として **TSDoc**（`/** */` と `@param` `@returns` など）を全ファイルに書き、**`npm run docs`** で仕様書（TS は TypeDoc で HTML／Markdown、Vue コンポーネントは vue-docgen-api で props／emits／slots の一覧）を生成する。抜けは `npm run docs:check` で検出する（16 章） |
 
 ---
@@ -62,6 +63,8 @@
 
 ## 2. ディレクトリ構成
 
+画面まわりのトップレベルは **`layouts/`（共通レイアウト）・`components/ui/`（全業務共通の UI 部品）・`features/`（業務ごとのページ・部品・ロジック）** の 3 つだけにする。業務に属さない画面（開始・メニュー・読み取り・紐づけ）も `features/` に同じ形で置く。
+
 ```
 src/
 ├─ main.ts                      # createApp + vuetify + router + pinia
@@ -70,65 +73,79 @@ src/
 │  └─ vuetify.ts                # テーマ・既定値(defaults)・アイコン設定
 ├─ router/
 │  ├─ index.ts                  # createRouter
-│  └─ routes.ts                 # 全ルート定義（業務ルートは features から集約）
+│  └─ routes.ts                 # 全ルート定義（各 features/<業務>/routes.ts を集約）
 ├─ layouts/
-│  ├─ PageLayout.vue            # header / main / footer を持つ共通レイアウト
-│  ├─ PageFooter.vue            # 全画面共通のフッター（4.6）
-│  ├─ PageFooter.ts             # usePageFooter() とフッター項目の型
-│  └─ PageLayout.ts             # usePageLayout()（戻る処理など）
-├─ pages/                       # 業務に属さない画面
-│  ├─ start/
-│  │  ├─ AppStartPage.vue       # App（最初の画面）
-│  │  └─ AppStartPage.ts
-│  ├─ home/
-│  │  ├─ HomePage.vue           # Home（メニュー画面）
-│  │  ├─ HomePage.ts
-│  │  └─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
-│  ├─ scan/
-│  │  ├─ ScanPage.vue           # 読み取り画面（全業務共通。12 章）
-│  │  └─ ScanPage.ts
-│  └─ link/
-│     ├─ LinkPage.vue           # 紐づけ画面（全業務共通。12.7）
-│     └─ LinkPage.ts
-├─ features/                    # 業務単位
-│  └─ customer/                 # 例: 顧客業務
+│  └─ MainLayout/               # 全画面共通のレイアウト（4 章）
+│     ├─ MainLayout.vue         # header / main / footer の 3 つの枠
+│     ├─ MainHeader.vue         # header: 戻る＋タイトル＋進捗バー
+│     ├─ MainFooter.vue         # footer: フッター項目を並べる（4.6）
+│     ├─ types.ts               # MainLayoutProps・FooterItem など
+│     ├─ footerPresets.ts       # よく使うフッター項目（homeItem）
+│     └─ composables/           # useMainLayout・useMainHeader・useMainFooter
+├─ components/
+│  └─ ui/                       # 全業務共通の UI 部品（8 章）
+│     ├─ BaseButton.vue         # Vuetify 部品のラッパー Base〜
+│     ├─ BaseSelect.vue
+│     ├─ ...
+│     ├─ CardList.vue / .ts     # カード型一覧（全業務の一覧画面で使う。10 章）
+│     └─ AppNotifier.vue / .ts  # スナックバー・確認ダイアログの表示（App.vue に 1 つ）
+├─ features/                    # 業務単位（業務どうしは import しない）
+│  ├─ index.ts                  # 業務の登録（main.ts から呼ぶ）
+│  ├─ start/                    # App（最初の画面）
+│  │  ├─ pages/index.vue
+│  │  ├─ composables/useAppStartPage.ts
+│  │  └─ routes.ts
+│  ├─ home/                     # Home（メニュー画面）
+│  │  ├─ pages/index.vue
+│  │  ├─ composables/useHomePage.ts
+│  │  ├─ menuItems.ts           # メニュー定義（業務の追加はここに 1 行足す）
+│  │  └─ routes.ts
+│  ├─ scan/                     # 読み取り画面（全業務共通。12 章）
+│  │  ├─ pages/index.vue
+│  │  ├─ composables/useScanPage.ts・useScanDevice.ts
+│  │  └─ routes.ts
+│  ├─ link/                     # 紐づけ画面（全業務共通。12.7）
+│  │  ├─ pages/index.vue
+│  │  ├─ composables/useLinkPage.ts
+│  │  └─ routes.ts
+│  └─ customer/                 # 例: 顧客業務（画面が 3 つ）
+│     ├─ pages/                 # ページ（MainLayout で包み、main に部品を並べるだけ）
+│     │  ├─ search/index.vue
+│     │  ├─ list/index.vue
+│     │  └─ detail/index.vue    # 表示／編集モードを切り替える詳細画面（11 章）
+│     ├─ components/            # この業務だけで使う部品（UI 部品を組み合わせて作る。6.5）
+│     │  └─ CustomerDetailItem.vue
+│     ├─ composables/           # 画面ロジック（ページ 1 つにつき useXxxPage 1 つ。5 章）
+│     │  ├─ useCustomerSearchPage.ts
+│     │  ├─ useCustomerListPage.ts
+│     │  └─ useCustomerDetailPage.ts
+│     ├─ listFields.ts          # 一覧カードに出す項目の定義
 │     ├─ routes.ts              # この業務の 3 ルート
 │     ├─ types.ts               # 画面用入力インターフェース（XxxInput）・画面表示用データインターフェース（XxxView）
 │     ├─ api.ts                 # 業務 API（callApi 経由で通信用メソッドを呼び、画面用の型に変換）
 │     ├─ store.ts               # useCustomerStore（Pinia。データ置き場のみ。6 章）
-│     ├─ index.ts               # registerFeatureReset など業務の登録（6.4）
-│     ├─ search/
-│     │  ├─ CustomerSearchPage.vue
-│     │  └─ CustomerSearchPage.ts
-│     ├─ list/
-│     │  ├─ CustomerListPage.vue
-│     │  ├─ CustomerListPage.ts
-│     │  └─ listFields.ts       # 一覧カードに出す項目の定義
-│     └─ detail/                # 表示／編集モードを切り替える詳細画面（11 章）
-│        ├─ CustomerDetailPage.vue
-│        └─ CustomerDetailPage.ts
-├─ components/                  # 複数画面で使う部品（Vuetify の組み合わせのみ）
-│  ├─ base/                     # Vuetify 部品のラッパー（8 章）
-│  │  ├─ BaseButton.vue
-│  │  ├─ BaseSwitch.vue
-│  │  ├─ BaseSelect.vue
-│  │  ├─ BaseTextField.vue
-│  │  └─ ...
-│  ├─ CardList.vue              # カード型一覧（全業務の一覧画面で使う）
-│  └─ CardList.ts
-├─ composables/                 # 画面に依存しない共通ロジック（useLoading 等）
+│     ├─ link.ts                # 紐づけ処理の登録（12.7）
+│     └─ index.ts               # registerFeatureReset など業務の登録（6.4）
 ├─ api/
 │  └─ client/                   # 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え。13 章）
 │     ├─ customer.ts            # getCustomers / getCustomer 等
 │     └─ model.ts               # リクエスト／レスポンスの型
-└─ shared/
+└─ shared/                      # 業務共通ロジック（画面を持たない。2 つ以上の業務で使うもの）
    ├─ api/                      # 業務共通の通信ロジック（13 章）
    │  ├─ ApiError.ts            # エラーの共通形
    │  ├─ callApi.ts             # 業務共通ロジック（ローディング・エラー通知・結果の型）
    │  └─ useApiStatus.ts        # 通信中フラグ・エラーメッセージの共有状態（Pinia）
+   ├─ notify/                   # 通知・確認ダイアログ
+   │  ├─ notifyStore.ts         # 表示内容の置き場（AppNotifier が表示）
+   │  ├─ useNotify.ts           # スナックバー・通知ダイアログ
+   │  └─ useConfirm.ts          # 確認ダイアログ
+   ├─ navigation/
+   │  └─ useLeaveGuard.ts       # 変更ありで離れるときの確認（11.2）
    ├─ scan/                     # 読み取りの共通処理（12 章）
    │  ├─ types.ts               # ScanMode / ScanRequest / ScanResult
    │  ├─ useScan.ts             # openScan()（呼び出し）・useScanResult()（結果の受け取り）
+   │  ├─ scanStore.ts           # 読み取り結果の受け渡し（Pinia）
+   │  ├─ scanItems.ts           # 結果一覧の操作（追加・重複判定・種類名。読み取り画面と紐づけ画面で使う）
    │  ├─ engines/               # モード別の読み取り処理（デバイスを呼ぶだけ。12.4）
    │  │  ├─ barcodeEngine.ts
    │  │  ├─ qrEngine.ts
@@ -154,8 +171,11 @@ src/
 
 ルール:
 
-- 業務を追加するときは `features/<業務名>/` をコピーして作り、`router/routes.ts` と `menuItems.ts` に登録するだけで済む形にする。
-- `features/A` から `features/B` を import しない（共通化したいものは `components/` `composables/` `shared/` へ）。
+- **ページ**は `features/<業務>/pages/<画面>/index.vue`（画面が 1 つの業務は `pages/index.vue`）。`MainLayout` で包み、main に UI 部品・業務の部品を並べるだけにする。
+- **画面ロジック**は `features/<業務>/composables/useXxxPage.ts`（ページ 1 つにつき 1 つ。5 章）。
+- **業務の部品**は `features/<業務>/components/`。2 つ以上の業務で使う部品は `components/ui/`、ロジックは `shared/` に置く。
+- 業務を追加するときは `features/<業務名>/` をコピーして作り、`router/routes.ts` と `features/home/menuItems.ts` に登録するだけで済む形にする。
+- `features/A` から `features/B` を import しない（共通化したいものは `components/ui/`・`shared/` へ。読み取り・紐づけの画面は `features/scan`・`features/link` にあるが、他の業務からはルート名で開くだけで import しない）。
 
 ---
 
@@ -214,7 +234,7 @@ flowchart LR
 
 - 画面コンポーネントは `() => import(...)` の遅延読み込み。
 - 遷移は必ず `name` 指定（`router.push({ name: 'customer-list' })`）。パス文字列の直書きはしない。
-- 「戻る」は `router.back()`。履歴がない（直接開いた）場合は親画面へ `push` する（`PageLayout.ts` で共通化）。
+- 「戻る」は `router.back()`。履歴がない（直接開いた）場合は親画面へ `push` する（`MainLayout.ts` で共通化）。
 - 履歴モード: **Capacitor でネイティブアプリ化する前提のため `createWebHashHistory`** を使う（ブラウザでの開発時もそのまま動く）。
 - `App.vue`（Vue のルートコンポーネント）と「App 画面」（`AppStartPage`、最初に表示する画面）は別物。App 画面からは `router.replace({ name: 'home' })` で Home に進み、Home で端末の戻るを押しても App 画面に戻らないようにする。
 
@@ -226,19 +246,19 @@ export const customerRoutes: RouteRecordRaw[] = [
   {
     path: '/customer/search',
     name: 'customer-search',
-    component: () => import('./search/CustomerSearchPage.vue'),
+    component: () => import('./pages/search/index.vue'),
     meta: { feature: 'customer', title: '顧客検索', parent: 'home' },
   },
   {
     path: '/customer/list',
     name: 'customer-list',
-    component: () => import('./list/CustomerListPage.vue'),
+    component: () => import('./pages/list/index.vue'),
     meta: { feature: 'customer', title: '顧客一覧', parent: 'customer-search' },
   },
   {
     path: '/customer/:id',
     name: 'customer-detail',
-    component: () => import('./detail/CustomerDetailPage.vue'),
+    component: () => import('./pages/detail/index.vue'),
     props: true,
     meta: { feature: 'customer', title: '顧客詳細', parent: 'customer-list' },
   },
@@ -257,19 +277,21 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 
 ```
 <v-app>                       ← App.vue（1 つだけ）
-  <PageLayout>                ← 各画面がこれでラップする
-    #header  → <v-app-bar>    （既定: 戻るボタン + タイトル）
-    #default → <v-main>       （画面本体）
-    footer   → <PageFooter>   （props の footerItems から描画。空なら出さない）
-  </PageLayout>
+  <MainLayout>                ← 各ページ（pages/.../index.vue）がこれでラップする
+    header  → <MainHeader>    （既定: 戻るボタン + タイトル + 進捗バー。#header で差し替え可）
+    main    → <v-main>        （既定スロット。UI 部品・業務の部品を並べる）
+    footer  → <MainFooter>    （props の footerItems から描画。空なら出さない）
+  </MainLayout>
 </v-app>
 ```
 
+- ファイルは `src/layouts/MainLayout/` にまとめる: `MainLayout.vue`（3 つの枠）・`MainHeader.vue`・`MainFooter.vue`・`types.ts`（props とフッター項目の型）・`footerPresets.ts`・`composables/`（`useMainLayout` / `useMainHeader` / `useMainFooter`）。
+- ページの main には、`components/ui/` の UI 部品（`Base〜`・`CardList`）と、それを組み合わせて作った業務の部品（`features/<業務>/components/`）を並べる。業務の部品との値のやりとりは 6.5。
 - `v-app-bar` / `v-main` / `v-footer app` は Vuetify のレイアウトシステムに従い、ヘッダー・フッターの高さ分だけ main が自動で余白を取る。
-- ヘッダーは既定実装を持つ。画面ごとに変えたいときだけ `#header` を上書き、右側にボタンを足したいだけなら `#actions` スロットを使う。
-- フッターは画面ごとに中身が違うが、**部品は `PageFooter` 1 つ**。画面は `footerItems`（定義配列）を渡すだけで、フッター用のテンプレートは書かない（4.6）。
+- ヘッダーは既定実装（MainHeader）を持つ。画面ごとに変えたいときだけ `#header` を上書き、右側にボタンを足したいだけなら `#actions` スロットを使う。
+- フッターは画面ごとに中身が違うが、**部品は `MainFooter` 1 つ**。画面は `footerItems`（定義配列）を渡すだけで、フッター用のテンプレートは書かない（4.6）。
 
-### 4.2 PageLayout の props / slots
+### 4.2 MainLayout の props / slots
 
 | 種別 | 名前 | 内容 |
 | --- | --- | --- |
@@ -284,77 +306,74 @@ Vue にはクラス継承がないため、**「共通レイアウトコンポ�
 ### 4.3 実装イメージ
 
 ```vue
-<!-- src/layouts/PageLayout.vue -->
+<!-- src/layouts/MainLayout/MainLayout.vue -->
 <script setup lang="ts">
-import BaseIconButton from '@/components/base/BaseIconButton.vue'
-import PageFooter from './PageFooter.vue'
-import { usePageLayout, type PageLayoutProps } from './PageLayout'
+import MainHeader from './MainHeader.vue'
+import MainFooter from './MainFooter.vue'
+import { useMainLayout } from './composables/useMainLayout'
+import type { MainLayoutProps } from './types'
 
-const props = withDefaults(defineProps<PageLayoutProps>(), { showBack: true, loading: false })
-const { pageTitle, goBack } = usePageLayout(props)
+const props = withDefaults(defineProps<MainLayoutProps>(), { showBack: true, loading: false })
+const { hasFooter } = useMainLayout(props)
 </script>
 
 <template>
   <slot name="header">
-    <v-app-bar color="primary" density="comfortable">
-      <template v-if="showBack" #prepend>
-        <BaseIconButton icon="mdi-arrow-left" @click="goBack" />
-      </template>
-      <v-app-bar-title>{{ pageTitle }}</v-app-bar-title>
-      <template #append>
-        <slot name="actions" />
-      </template>
-      <v-progress-linear :active="loading" indeterminate absolute location="bottom" />
-    </v-app-bar>
+    <MainHeader :title="title" :show-back="showBack" :loading="loading">
+      <template #actions><slot name="actions" /></template>
+    </MainHeader>
   </slot>
 
-  <v-main>
+  <v-main scrollable>
     <v-container class="pa-4">
       <slot />
     </v-container>
   </v-main>
 
-  <PageFooter v-if="footerItems?.length" :items="footerItems" />
+  <MainFooter v-if="hasFooter" :items="footerItems ?? []" />
 </template>
 ```
 
+```vue
+<!-- src/layouts/MainLayout/MainHeader.vue（テンプレート） -->
+<v-app-bar color="primary" density="comfortable">
+  <template v-if="showBack" #prepend>
+    <BaseIconButton icon="mdi-arrow-left" label="戻る" @click="goBack" />
+  </template>
+  <v-app-bar-title>{{ pageTitle }}</v-app-bar-title>
+  <template #append><slot name="actions" /></template>
+  <v-progress-linear :active="busy" indeterminate absolute location="bottom" color="white" />
+</v-app-bar>
+```
+
 ```ts
-// src/layouts/PageLayout.ts
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import type { FooterItem } from './PageFooter'
-
-export interface PageLayoutProps {
-  title?: string
-  showBack?: boolean
-  loading?: boolean
-  footerItems?: FooterItem[]
-}
-
-export function usePageLayout(props: PageLayoutProps) {
+// src/layouts/MainLayout/composables/useMainHeader.ts（抜粋）
+export function useMainHeader(props: MainHeaderProps) {
   const route = useRoute()
   const router = useRouter()
+  const apiStatus = useApiStatus()
 
-  const pageTitle = computed(() => props.title ?? (route.meta.title as string | undefined) ?? '')
+  const pageTitle = computed(() => props.title ?? route.meta.title ?? '')
+  const busy = computed(() => props.loading || apiStatus.busy)
 
   function goBack() {
     if (window.history.state?.back) {
       router.back()
     } else if (route.meta.parent) {
-      router.push({ name: route.meta.parent as string })
+      router.push({ name: route.meta.parent })
     } else {
       router.push({ name: 'home' })
     }
   }
 
-  return { pageTitle, goBack }
+  return { pageTitle, busy, goBack }
 }
 ```
 
 ### 4.4 注意点
 
-- 1 画面に `PageLayout` は 1 つだけ。画面の中でさらに `v-app-bar` を置かない。
-- App 画面は全画面表示にしたいので `PageLayout` を使わず `v-main` だけで作ってよい（例外はこの 1 画面のみ）。
+- 1 画面に `MainLayout` は 1 つだけ。画面の中でさらに `v-app-bar` を置かない。
+- App 画面は全画面表示にしたいので `MainLayout` を使わず `v-main` だけで作ってよい（例外はこの 1 画面のみ）。
 - ページ遷移アニメーションを付ける場合は `<router-view v-slot>` + `<v-fade-transition mode="out-in">` とし、新旧 2 画面のレイアウトが同時に存在しないようにする。
 
 ---
@@ -369,9 +388,9 @@ export function usePageLayout(props: PageLayoutProps) {
 - タップしやすさのため、ボタンは `block` か高さ `size="large"`、リストやカードは 1 項目 48px 以上を目安にする。
 - Capacitor 化の際は、ステータスバー分の余白（safe-area）をその時点で対応する。
 
-### 4.6 フッター（PageFooter）
+### 4.6 フッター（MainFooter）
 
-フッターは画面ごとに中身が違うが、**部品は `PageFooter` 1 つ**を全画面で使う。画面の `.ts` が「フッター項目の定義配列」を作って `PageLayout` の `footerItems` に渡すだけにする。
+フッターは画面ごとに中身が違うが、**部品は `MainFooter` 1 つ**を全画面で使う。画面ロジック（`useXxxPage()`）が「フッター項目の定義配列」を作って `MainLayout` の `footerItems` に渡すだけにする。
 
 **見た目はアイコン主体・最大 5 個**
 
@@ -389,7 +408,7 @@ export function usePageLayout(props: PageLayoutProps) {
 | `action` | 画面の関数を実行 | 検索、クリア、登録 |
 
 ```ts
-// src/layouts/PageFooter.ts（型の部分）
+// src/layouts/MainLayout/composables/useMainFooter.ts（型の部分）
 import type { RouteLocationRaw } from 'vue-router'
 
 /** ボトムシートに並べるメニュー 1 行 */
@@ -416,20 +435,20 @@ export type FooterItem =
 export const FOOTER_MAX_ITEMS = 5
 ```
 
-**描画のルール（PageFooter 内部）**
+**描画のルール（MainFooter 内部）**
 
 - `v-footer app` の中に、全項目を**均等幅**で左から順に並べる。各項目は `BaseIconButton` の縦並び表示（アイコン 24px ＋ ラベル）で、タップ領域は 48px 以上。
 - 項目が 5 個を超えて渡されたら、開発時は console に警告を出し、6 個目以降は表示しない（定義側で「その他」にまとめる）。
 - `sheet` を押すと `v-bottom-sheet` を開き、`entries` を `v-list` で表示する。項目を選んだらシートを閉じてから遷移／処理する。
-- 遷移・シートの開閉などのロジックは `PageFooter.ts` の `usePageFooter(props)` に置く。
+- 遷移・シートの開閉などのロジックは `MainFooter.ts` の `useMainFooter(props)` に置く。
 - 項目が空ならフッター自体を出さない（`main` の余白も自動で消える）。
 
 **画面側の書き方**
 
-フッター項目は画面の `.ts` で `computed` として作る（`loading` や `disabled` を状態に合わせて変えられるように）。
+フッター項目は画面ロジック（`useXxxPage()`）で `computed` として作る（`loading` や `disabled` を状態に合わせて変えられるように）。
 
 ```ts
-// src/features/customer/search/CustomerSearchPage.ts（抜粋）
+// src/features/customer/composables/useCustomerSearchPage.ts（抜粋）
 const footerItems = computed<FooterItem[]>(() => [
   { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
   { kind: 'action', icon: 'mdi-eraser', label: 'クリア', onClick: onClear },
@@ -438,7 +457,7 @@ const footerItems = computed<FooterItem[]>(() => [
 ```
 
 ```ts
-// src/features/customer/detail/CustomerDetailPage.ts（抜粋）
+// src/features/customer/composables/useCustomerDetailPage.ts（抜粋）
 const footerItems = computed<FooterItem[]>(() => [
   { kind: 'nav', icon: 'mdi-home', label: 'ホーム', to: { name: 'home' } },
   { kind: 'nav', icon: 'mdi-format-list-bulleted', label: '一覧', to: { name: 'customer-list' } },
@@ -459,26 +478,34 @@ const footerItems = computed<FooterItem[]>(() => [
 
 ```vue
 <!-- 画面の .vue 側は渡すだけ -->
-<PageLayout :footer-items="footerItems"> ... </PageLayout>
+<MainLayout :footer-items="footerItems"> ... </MainLayout>
 ```
 
-よく使う項目（ホームへ戻る等）は `layouts/footerPresets.ts` に `homeItem` のような定数で用意し、画面ごとに書き直さない。
+よく使う項目（ホームへ戻る等）は `layouts/MainLayout/footerPresets.ts` に `homeItem` のような定数で用意し、画面ごとに書き直さない。
 
-## 5. 画面と .ts の分離規約
+## 5. ページと画面ロジック（composable）の分離規約
 
 ### 5.1 方式
 
-**`.vue` はテンプレートと「つなぎ」だけ、ロジックはすべて同名の `.ts` に書く。**
+**ページ（`pages/<画面>/index.vue`）はテンプレートと「つなぎ」だけ、ロジックはすべて `composables/useXxxPage.ts` に書く。**
 
-- `.ts` は `use<画面名>()` を 1 つ export し、テンプレートで使う値・関数を返す。
+```
+features/customer/
+├─ pages/search/index.vue                  … ページ（テンプレート＋ useCustomerSearchPage() の呼び出し）
+└─ composables/useCustomerSearchPage.ts    … 画面ロジック
+```
+
+- `useXxxPage.ts` は `useXxxPage()` を 1 つ export し、テンプレートで使う値・関数を返す（ページ 1 つにつき 1 つ）。ページだけで使う定数（検索条件のグループ定義など）も同じファイルに置いてよい。
+- 画面ロジックが大きくなったら、まとまりごとに `composables/` に別の `useXxx.ts` を切り出し、`useXxxPage()` から呼ぶ（例: `features/scan/composables/useScanDevice.ts`）。
 - `.vue` の `<script setup>` には以下だけを書く:
   1. `defineProps` / `defineEmits` / `defineModel`（SFC 専用マクロのため `.ts` に移せない）
-  2. `use<画面名>(props)` の呼び出しと分割代入
+  2. `useXxxPage(props)` の呼び出しと分割代入
 - `<style>` は原則書かない。
+- 業務の部品（`features/<業務>/components/`）は値もロジックも持たないので、ふつうは composable がいらない（6.5）。全業務共通の UI 部品（`components/ui/`）でロジックがあるもの（`BaseButton`・`CardList` など）は、部品と同名の `.ts` に書く（8.4）。
 
 > 別案として `<script lang="ts" src="./Xxx.ts">` で `defineComponent` を丸ごと外出しする方法もあるが、`<script setup>` が使えず型推論・記述量の面で不利なため採用しない。
 
-### 5.2 .ts 側の書き方（順序を統一）
+### 5.2 useXxxPage の書き方（順序を統一）
 
 ```ts
 export function useXxxPage(props?: Props) {
@@ -492,7 +519,7 @@ export function useXxxPage(props?: Props) {
 ```
 
 - テンプレートから使わない内部関数は `return` しない。
-- `.ts` は Vue と vue-router / pinia 以外の UI 依存を持たない → 単体テスト（Vitest）しやすい。
+- `useXxxPage.ts` は Vue と vue-router / pinia 以外の UI 依存を持たない → 単体テスト（Vitest）しやすい。
 
 ---
 
@@ -513,7 +540,7 @@ export function useXxxPage(props?: Props) {
 
 **画面表示用データインターフェース（View）のルール**
 
-- 画面にそのまま出せる形にする。日付・金額・区分名などの整形、未設定時の `'-'` は **View に変換する時点で済ませ**、テンプレートや画面 `.ts` で整形しない。
+- 画面にそのまま出せる形にする。日付・金額・区分名などの整形、未設定時の `'-'` は **View に変換する時点で済ませ**、テンプレートや画面ロジック（`useXxxPage()`）で整形しない。
 - 画面から書き換えないので `readonly` を付ける。
 - 一覧カード（`CardList`）の `items` と表示項目定義（`CardField<T>`）の `T` には View を使う。
 
@@ -524,7 +551,7 @@ export function useXxxPage(props?: Props) {
 画面（View）  ◀──業務 API で変換── 通信用の型（Response / Dto）
 ```
 
-変換は業務 API（`features/<業務>/api.ts`）だけで行う。画面 `.ts` とストアは Input / View だけを扱い、通信用の型を import しない。
+変換は業務 API（`features/<業務>/api.ts`）だけで行う。画面ロジック（`useXxxPage()`）とストアは Input / View だけを扱い、通信用の型を import しない。
 
 ```ts
 // src/features/customer/types.ts
@@ -585,7 +612,7 @@ export interface CustomerDetailView {
 | 層 | 持つもの・やること | やらないこと |
 | --- | --- | --- |
 | **ストア**（`features/<業務>/store.ts`） | データの置き場所だけ。state ＋ 単純な getter／setter ＋ `reset()` | 通信、入力チェック、活性判定、型変換などのロジック |
-| **画面ロジック**（画面の `.ts`、親） | 入力チェック、活性／表示の条件、画面遷移、業務ロジックの呼び出しと結果のストアへのセット | 通信の直接呼び出し、レスポンスの型変換 |
+| **画面ロジック**（画面ロジック（`useXxxPage()`）、親） | 入力チェック、活性／表示の条件、画面遷移、業務ロジックの呼び出しと結果のストアへのセット | 通信の直接呼び出し、レスポンスの型変換 |
 | **業務ロジック**（`features/<業務>/api.ts`） | 通信（`callApi` 経由）、Input → リクエスト・レスポンス → View の変換、業務ルールの計算 | 画面の状態やストアの操作 |
 | **子コンポーネント**（`Base〜`、`CardList`、画面の部分部品） | 親から props で受けて表示し、変更は `v-model`／`emit` で親に返す | 状態やロジックを持つこと |
 
@@ -598,7 +625,7 @@ export interface CustomerDetailView {
   → 一覧から検索に戻っても条件が残り、詳細から一覧に戻っても再検索しない。
 - getter はそのまま読むだけ（加工が要るなら画面ロジックの `computed` で）。setter は値を入れるだけの `setXxx()`。
 - `reset()` は全項目を初期値に戻す。初期値は `createXxxInput()` など型ファイルの初期値関数を使う。
-- 画面の中だけで使う一時的な状態（ダイアログの開閉、詳細の編集中の値など）はストアに入れず、画面の `.ts` の `ref` で持つ。
+- 画面の中だけで使う一時的な状態（ダイアログの開閉、詳細の編集中の値など）はストアに入れず、画面ロジック（`useXxxPage()`）の `ref` で持つ。
 
 ```ts
 // src/features/customer/store.ts
@@ -638,7 +665,7 @@ export const useCustomerStore = defineStore('customer', () => {
 ストアに保持する入力条件は、**画面側で別の model を作らない**。`storeToRefs()` でストアの Input を取り出し、そのまま `v-model` に結び付ける（入力した瞬間にストアへ入る）。
 
 ```ts
-// 画面の .ts（親）
+// 画面ロジック（useXxxPage）（親）
 const store = useCustomerStore()
 const { searchInput } = storeToRefs(store)          // これが入力欄の model
 ```
@@ -671,13 +698,19 @@ router.beforeEach((to, from) => {
 })
 ```
 
-### 6.5 親子コンポーネントの受け渡し
+### 6.5 親子コンポーネントの受け渡し（ページと部品）
 
-- **画面の `.ts`（親）が、Input・View・活性条件をすべて管理する**。子コンポーネントは状態を持たず、props で受け取って表示し、変更は `v-model`（`defineModel`）か `emit` で返すだけにする。
-- 活性／表示の条件は親の `computed` で作って子に渡す。子の中で「この条件なら無効」のような判定をしない。
+- **値はページ（画面ロジック `useXxxPage()`）が持つ**。Input・View・活性条件をすべて親が管理する。
+- 部品（`features/<業務>/components/` の業務の部品、`components/ui/` の UI 部品）には、親の値を **`v-model`（部品側は `defineModel`）** で渡し、部品の中で値を設定してもらう。部品は props を直接書き換えない（`defineModel` 経由で親の値が変わる）。
+- 部品は自分で値・判定ロジックを持たない。活性／表示の条件は親の `computed` で作って props で渡す。子の中で「この条件なら無効」のような判定をしない。
+- **値の変化は `v-model` で親に返るので、emit はいらない**。値の変化に反応する処理（入力したら別の項目を消す等）は `useXxxPage()` の `watch` に書く。
+- **emit は「押した」などの操作を知らせるときだけ**使う（カードを押した＝`@select`、行の削除ボタン＝`@remove` など）。検索・保存などの主な操作はフッターにあり、`useXxxPage()` の `footerItems` から直接関数を呼ぶので、emit はさらに少ない。
+- **選択から画面遷移するとき**:
+  - 押したらすぐ遷移する（一覧カード → 詳細など）: 部品は emit（`@select`）で知らせ、`useXxxPage()` の関数で `router.push` する。`v-model` の値を `watch` して遷移させない（同じ項目を押し直しても値が変わらず動かない、値が残っていたりコードで値を入れたりしただけで遷移してしまうため）。
+  - 選んでからフッターの「確定」などで進む: 選択は `v-model` でページが持ち、確定の関数でその値を見て遷移する。
 
 ```ts
-// 画面の .ts（親）: 活性条件をまとめて computed で持つ
+// 画面ロジック（useXxxPage）（親）: 活性条件をまとめて computed で持つ
 const fieldState = computed(() => ({
   staff: { disabled: !searchInput.value.activeOnly },          // 取引中のみのときだけ担当者を選べる
   search: { disabled: isEmptyCondition(searchInput.value) },   // 条件が空なら検索できない
@@ -685,11 +718,24 @@ const fieldState = computed(() => ({
 ```
 
 ```vue
-<!-- 子には props で渡すだけ -->
+<!-- 子には v-model と props で渡すだけ -->
 <BaseSelect v-model="searchInput.staff" label="担当者" :options="staffs" :disabled="fieldState.staff.disabled" />
+
+<!-- 業務の部品も同じ（features/customer/components/CustomerSearchForm.vue の例） -->
+<CustomerSearchForm v-model:input="condition" :field-state="fieldState" />
+
+<!-- 押したらすぐ遷移: 操作だけ emit で受け取り、useXxxPage の関数で遷移する -->
+<CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
 ```
 
-- 画面を部分部品に分ける場合（例: `CustomerSearchForm.vue`）も同じで、親から `v-model:input` と `field-state` を渡し、部品の中ではロジックを書かない。
+```vue
+<!-- features/customer/components/CustomerSearchForm.vue（部品側） -->
+<script setup lang="ts">
+/** 検索条件（親のストアの Input。部品の中で値を設定し、親に返る） */
+const input = defineModel<CustomerSearchInput>('input', { required: true })
+defineProps<{ /** 項目ごとの活性条件（親の computed） */ fieldState: FieldState }>()
+</script>
+```
 
 ---
 
@@ -697,13 +743,13 @@ const fieldState = computed(() => ({
 
 | 対象 | 規約 | 例 |
 | --- | --- | --- |
-| 画面コンポーネント | PascalCase + `Page` | `CustomerSearchPage.vue` |
-| 画面のスクリプト | 画面と同名 `.ts` | `CustomerSearchPage.ts` |
-| 画面の composable | `use` + 画面名 | `useCustomerSearchPage` |
-| レイアウト | PascalCase + `Layout` | `PageLayout.vue` |
-| Vuetify ラッパー | `Base` + 役割（`components/base/`） | `BaseButton.vue`, `BaseSelect.vue` |
-| 共通部品 | PascalCase、2 語以上 | `CardList.vue` |
-| 共通 composable | `use` + 機能 | `useLoading.ts` |
+| ページ | `features/<業務>/pages/<画面>/index.vue`（画面が 1 つなら `pages/index.vue`） | `features/customer/pages/search/index.vue` |
+| 画面ロジック（composable） | `use` + 業務 + 画面 + `Page`（`composables/` に置く） | `useCustomerSearchPage.ts` |
+| 業務の部品 | PascalCase、業務名で始める（`features/<業務>/components/`） | `CustomerDetailItem.vue` |
+| レイアウト | PascalCase + `Layout` | `MainLayout.vue` |
+| Vuetify ラッパー | `Base` + 役割（`components/ui/`） | `BaseButton.vue`, `BaseSelect.vue` |
+| 共通部品 | PascalCase、2 語以上（`components/ui/`） | `CardList.vue` |
+| 共通 composable | `use` + 機能（`shared/<機能>/`） | `useNotify.ts` |
 | ストア | `use<業務>Store` / id は業務名 | `useCustomerStore` / `'customer'` |
 | ルート name | `<業務>-<画面種別>`（kebab-case） | `customer-search` |
 | URL | 業務名は kebab-case 英小文字 | `/customer/search` |
@@ -753,7 +799,7 @@ const fieldState = computed(() => ({
 ラップしなくてよいのは**レイアウト・構造用**の部品だけ:
 `v-container` `v-row` `v-col` `v-spacer` `v-divider` `v-form` `v-main` `v-card`（表示枠として）`v-list` / `v-list-item`（表示用）`v-alert` `v-progress-linear` `v-icon`
 
-`PageLayout` と `CardList` の内部では Vuetify 部品を直接使ってよい（これら自体が共通部品のため）。
+`MainLayout` と `CardList` の内部では Vuetify 部品を直接使ってよい（これら自体が共通部品のため）。
 
 ### 8.4 ラッパーの作り方
 
@@ -761,10 +807,10 @@ const fieldState = computed(() => ({
 - 見た目の固定値（`variant`, `density`, `color`, `size` 等）はラッパー内で指定する。
 - 独自 props 以外の属性（`label`, `rules`, `disabled`, `loading`, イベントなど）は `$attrs` でそのまま Vuetify 部品に渡す（`inheritAttrs` は既定のまま）。
 - スロットも全部そのまま渡す。
-- ラッパーにロジック（`kind` → 色の変換など）がある場合は画面と同じく同名 `.ts`（`useBaseButton()`）に書く。ただ渡すだけのラッパーは `.vue` のみでよい。
+- ラッパーにロジック（`kind` → 色の変換など）がある場合は部品と同名の `.ts`（`BaseButton.ts` の `useBaseButton()`）に書く（共通 UI 部品だけの決まり。ページのロジックは `composables/`）。ただ渡すだけのラッパーは `.vue` のみでよい。
 
 ```vue
-<!-- src/components/base/BaseButton.vue -->
+<!-- src/components/ui/BaseButton.vue -->
 <script setup lang="ts">
 import { useBaseButton, type BaseButtonProps } from './BaseButton'
 
@@ -782,7 +828,7 @@ const { color, variant } = useBaseButton(props)
 ```
 
 ```ts
-// src/components/base/BaseButton.ts
+// src/components/ui/BaseButton.ts
 import { computed } from 'vue'
 
 export interface BaseButtonProps {
@@ -798,7 +844,7 @@ export function useBaseButton(props: BaseButtonProps) {
 ```
 
 ```vue
-<!-- src/components/base/BaseSelect.vue -->
+<!-- src/components/ui/BaseSelect.vue -->
 <script setup lang="ts" generic="T">
 defineProps<{ options: { title: string; value: T }[] }>()
 const model = defineModel<T | null>()
@@ -819,14 +865,14 @@ const model = defineModel<T | null>()
 | --- | --- | --- |
 | App（最初の画面） | アプリ名・ロゴ、`BaseButton`「開始」 | なし |
 | Home（メニュー） | `v-list` + `v-list-item`（アイコン付き）または `v-card` のタイル | なし |
-| 検索 | `v-form` + 条件グループごとの `BaseAccordionPanel`（9.1）+ `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `PageFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
+| 検索 | `v-form` + 条件グループごとの `BaseAccordionPanel`（9.1）+ `BaseTextField` / `BaseSelect` / `BaseSwitch` 等 | `MainFooter`: ホーム（nav）、クリア・検索（action、検索を強調） |
 | 画面の型 | 入力項目は**画面用入力インターフェース `XxxInput`**、表示データは**画面表示用データインターフェース `XxxView`**。通信用の型との変換は業務 API だけで行う（5.3） |
-| 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `PageFooter`: ホーム、検索へ（nav） |
-| 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `PageFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
-| 詳細（編集モード） | 変更できる項目だけ `Base〜` の入力欄に切り替え。11 章 | `PageFooter`: キャンセル・元に戻す・保存（action、保存を強調） |
-| 読み取り | モード切替（`BaseButtonToggle`）、読み取り結果の一覧（`v-list`、読み取るたびに追加）。12 章 | `PageFooter`: キャンセル・読み取り（強調、RFID は開始／停止）・確定 または 紐づけへ（action） |
-| 紐づけ | ○○ID の入力（`BaseTextField`＋読み取りアイコン）、確認結果、紐づける値の一覧。12.7 | `PageFooter`: キャンセル・読み取りに戻る・登録（強調） |
-| 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `PageLayout` の `loading` | |
+| 一覧 | 共通部品 `CardList`（`v-card` を縦に並べる。件数は一覧の上に表示。10 章） | `MainFooter`: ホーム、検索へ（nav） |
+| 詳細（表示モード） | `v-card` + `v-list`（項目名: 値） | `MainFooter`: ホーム・一覧（nav）、編集（action、強調）、その他（sheet） |
+| 詳細（編集モード） | 変更できる項目だけ `Base〜` の入力欄に切り替え。11 章 | `MainFooter`: キャンセル・元に戻す・保存（action、保存を強調） |
+| 読み取り | モード切替（`BaseButtonToggle`）、読み取り結果の一覧（`v-list`、読み取るたびに追加）。12 章 | `MainFooter`: キャンセル・読み取り（強調、RFID は開始／停止）・確定 または 紐づけへ（action） |
+| 紐づけ | ○○ID の入力（`BaseTextField`＋読み取りアイコン）、確認結果、紐づける値の一覧。12.7 | `MainFooter`: キャンセル・読み取りに戻る・登録（強調） |
+| 共通 | 確認は `BaseConfirmDialog`、通知は `BaseSnackbar`、読み込み中は `MainLayout` の `loading` | |
 
 - 入力チェックは Vuetify の `rules` で書き、ルール関数は `shared/rules.ts` に集約する。
 
@@ -845,10 +891,10 @@ const model = defineModel<T | null>()
 - 「クリア」は閉じているグループも含めて全条件を消す。
 - 閉じたグループの入力欄も入力チェックの対象にする（`eager` を付けて描画しておく）。チェックで NG があったら、そのグループを開いて知らせる。
 
-グループの定義は画面の `.ts` に配列で書き、どの項目がどのグループかを 1 か所で分かるようにする。
+グループの定義は画面ロジック（`useXxxPage()`）に配列で書き、どの項目がどのグループかを 1 か所で分かるようにする。
 
 ```ts
-// src/features/customer/search/CustomerSearchPage.ts（抜粋）
+// src/features/customer/composables/useCustomerSearchPage.ts（抜粋）
 import type { CustomerSearchInput } from '../types'
 
 /** 検索条件のグループ定義（4 項目まで／グループ） */
@@ -870,14 +916,14 @@ const filledCounts = computed(() =>
 
 
 ```vue
-<!-- src/features/customer/search/CustomerSearchPage.vue -->
+<!-- src/features/customer/pages/search/index.vue -->
 <script setup lang="ts">
-import PageLayout from '@/layouts/PageLayout.vue'
-import BaseAccordion from '@/components/base/BaseAccordion.vue'
-import BaseAccordionPanel from '@/components/base/BaseAccordionPanel.vue'
-import BaseSelect from '@/components/base/BaseSelect.vue'
-import BaseSwitch from '@/components/base/BaseSwitch.vue'
-import BaseTextField from '@/components/base/BaseTextField.vue'
+import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import BaseAccordion from '@/components/ui/BaseAccordion.vue'
+import BaseAccordionPanel from '@/components/ui/BaseAccordionPanel.vue'
+import BaseSelect from '@/components/ui/BaseSelect.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
+import BaseTextField from '@/components/ui/BaseTextField.vue'
 import { useCustomerSearchPage } from './CustomerSearchPage'
 
 const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearch, onScanCode, loading, footerItems } =
@@ -885,7 +931,7 @@ const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearc
 </script>
 
 <template>
-  <PageLayout :loading="loading" :footer-items="footerItems">
+  <MainLayout :loading="loading" :footer-items="footerItems">
     <v-form ref="form" @submit.prevent="onSearch">
       <BaseAccordion v-model="openGroups" multiple>
         <BaseAccordionPanel value="basic" title="基本条件" :filled-count="filledCounts.basic">
@@ -903,18 +949,18 @@ const { form, condition, areas, staffs, rules, openGroups, filledCounts, onSearc
         </BaseAccordionPanel>
       </BaseAccordion>
     </v-form>
-  </PageLayout>
+  </MainLayout>
 </template>
 ```
 
 ```ts
-// src/features/customer/search/CustomerSearchPage.ts
+// src/features/customer/composables/useCustomerSearchPage.ts
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
+import type { FooterItem } from '@/layouts/MainLayout/types'
+import { homeItem } from '@/layouts/MainLayout/footerPresets'
 import { useCustomerStore } from '../store'
 import { searchCustomers } from '../api'
 import { rules } from '@/shared/rules'
@@ -958,7 +1004,7 @@ export function useCustomerSearchPage() {
 }
 ```
 
-一覧・詳細も同じ形（`.vue` は `PageLayout` でラップ＋`useXxxPage()` 呼び出し、`.ts` にロジック）で作る。一覧は 10 章、詳細は 11 章、読み取りは 12 章、通信は 13 章を参照。
+一覧・詳細も同じ形（`pages/<画面>/index.vue` は `MainLayout` でラップ＋`useXxxPage()` 呼び出し、ロジックは `composables/useXxxPage.ts`）で作る。一覧は 10 章、詳細は 11 章、読み取りは 12 章、通信は 13 章を参照。
 
 ---
 
@@ -969,7 +1015,7 @@ export function useCustomerSearchPage() {
 ### 10.1 表示項目の定義
 
 ```ts
-// src/components/CardList.ts（型の部分）
+// src/components/ui/CardList.ts（型の部分）
 export interface CardField<T> {
   key: keyof T & string          // 表示する項目
   label: string                  // 項目名
@@ -979,8 +1025,8 @@ export interface CardField<T> {
 ```
 
 ```ts
-// src/features/customer/list/listFields.ts
-import type { CardField } from '@/components/CardList'
+// src/features/customer/listFields.ts
+import type { CardField } from '@/components/ui/CardList'
 import type { CustomerListItemView } from '../types'
 
 export const customerListFields: CardField<CustomerListItemView>[] = [
@@ -1023,31 +1069,31 @@ export const customerListFields: CardField<CustomerListItemView>[] = [
 ### 10.4 一覧画面の雛形
 
 ```vue
-<!-- src/features/customer/list/CustomerListPage.vue -->
+<!-- src/features/customer/pages/list/index.vue -->
 <script setup lang="ts">
-import PageLayout from '@/layouts/PageLayout.vue'
-import CardList from '@/components/CardList.vue'
+import MainLayout from '@/layouts/MainLayout/MainLayout.vue'
+import CardList from '@/components/ui/CardList.vue'
 import { useCustomerListPage } from './CustomerListPage'
 
 const { rows, fields, onSelect, footerItems } = useCustomerListPage()
 </script>
 
 <template>
-  <PageLayout :footer-items="footerItems">
+  <MainLayout :footer-items="footerItems">
     <CardList :items="rows" :fields="fields" item-key="id" @select="onSelect" />
-  </PageLayout>
+  </MainLayout>
 </template>
 ```
 
 ```ts
-// src/features/customer/list/CustomerListPage.ts
+// src/features/customer/composables/useCustomerListPage.ts
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomerStore } from '../store'
 import { customerListFields } from './listFields'
 import type { CustomerListItemView } from '../types'
-import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
+import type { FooterItem } from '@/layouts/MainLayout/types'
+import { homeItem } from '@/layouts/MainLayout/footerPresets'
 
 export function useCustomerListPage() {
   const router = useRouter()
@@ -1077,7 +1123,7 @@ export function useCustomerListPage() {
 | 表示 | 全項目を「項目名: 値」で表示（`v-card` + `v-list`） | ホーム・一覧・編集（強調）・その他 | `XxxDetailView` |
 | 編集 | 変更しない項目はそのまま表示、変更できる項目だけ入力欄（`v-form` + `Base〜`）に切り替わる | キャンセル・元に戻す・保存（強調） | `XxxDetailView` ＋ `XxxDetailInput` |
 
-- ルートは `customer-detail` の 1 つだけ。モードは画面 `.ts` の `mode: 'view' | 'edit'` で持つ（URL には出さない）。
+- ルートは `customer-detail` の 1 つだけ。モードは画面ロジック（`useXxxPage()`）の `mode: 'view' | 'edit'` で持つ（URL には出さない）。
 - ヘッダーのタイトルは編集モードで「顧客詳細（編集中）」に変える。
 
 ### 11.1 画面構成
@@ -1112,17 +1158,17 @@ export function useCustomerListPage() {
 - **離脱の確認**: 編集モードで変更があるまま、ヘッダーの戻る・端末の戻るで画面を離れようとしたら、同じ確認ダイアログを出す（`onBeforeRouteLeave` で共通化。`composables/useLeaveGuard.ts`）。
 - 保存中はフッターの「保存」を `loading` にし、二重送信を防ぐ。
 
-### 11.3 画面 .ts の雛形
+### 11.3 画面ロジック（useXxxPage） の雛形
 
 ```ts
-// src/features/customer/detail/CustomerDetailPage.ts（抜粋）
+// src/features/customer/composables/useCustomerDetailPage.ts（抜粋）
 import { computed, ref, onMounted } from 'vue'
 import type { VForm } from 'vuetify/components'
-import type { FooterItem } from '@/layouts/PageFooter'
-import { homeItem } from '@/layouts/footerPresets'
-import { useLeaveGuard } from '@/composables/useLeaveGuard'
-import { useConfirm } from '@/composables/useConfirm'
-import { useNotify } from '@/composables/useNotify'
+import type { FooterItem } from '@/layouts/MainLayout/types'
+import { homeItem } from '@/layouts/MainLayout/footerPresets'
+import { useLeaveGuard } from '@/shared/navigation/useLeaveGuard'
+import { useConfirm } from '@/shared/notify/useConfirm'
+import { useNotify } from '@/shared/notify/useNotify'
 import { useCustomerStore } from '../store'
 import { getCustomerDetail, saveCustomerDetail } from '../api'
 import { createCustomerDetailInput, type CustomerDetailInput } from '../types'
@@ -1227,7 +1273,7 @@ export const createCustomerDetailInput = (view: CustomerDetailView): CustomerDet
 
 ### 12.1 方針
 
-- **画面は 1 つ**（`pages/scan/ScanPage`、ルート `scan`）。バーコード・QR・OCR を別画面にはしない。ヘッダー／フッター・結果の一覧・結果の返し方が共通で、違うのは「読み取り処理」だけのため。
+- **画面は 1 つ**（`features/scan/pages/index.vue`、ルート `scan`）。バーコード・QR・OCR を別画面にはしない。ヘッダー／フッター・結果の一覧・結果の返し方が共通で、違うのは「読み取り処理」だけのため。
 - **画面にカメラのプレビューは置かない**。フッターの「読み取り」を押すと読み取りを 1 回行い、読み取れたら**結果が画面の一覧に 1 件追加**される。
 - **呼び出し元がパラメータで動きを決める**: 使えるモード（1 つ〜3 つ）、最初のモード、複数件を読むか（`multiple`）、結果を入れる先（`target`）、タイトル。
 - **読み取り処理はモード別の `.ts`**（`shared/scan/engines/`）に分け、同じインターフェース `ScanEngine` で扱う。画面はモードに応じてエンジンを差し替えるだけ。
@@ -1265,11 +1311,11 @@ export interface ScanResult {
 
 - **呼び出し**: `openScan(request)` が `router.push({ name: 'scan', query: { modes: 'barcode,qr', target, title } })` を行う。パラメータはクエリで渡す（再読み込みしても復元できる）。
 - **結果の返し方**: 読み取り画面で「確定」を押すと、結果を `useScanStore`（Pinia）に置いて `router.back()` で呼び出し元に戻る。
-- **受け取り**: 呼び出し元の画面 `.ts` は `useScanResult(target, (result) => { ... })` を書いておく。画面に戻ったときにストアに自分宛て（`target` が一致）の結果があれば受け取り、ストアからは消す（1 回だけ受け取る）。
+- **受け取り**: 呼び出し元の画面ロジック（`useXxxPage()`）は `useScanResult(target, (result) => { ... })` を書いておく。画面に戻ったときにストアに自分宛て（`target` が一致）の結果があれば受け取り、ストアからは消す（1 回だけ受け取る）。
 - キャンセル時は結果を置かずに戻るだけ。
 
 ```ts
-// 呼び出し元: src/features/customer/search/CustomerSearchPage.ts（抜粋）
+// 呼び出し元: src/features/customer/composables/useCustomerSearchPage.ts（抜粋）
 import { openScan, useScanResult } from '@/shared/scan/useScan'
 
 const SCAN_TARGET = 'customer-search.code'
@@ -1334,7 +1380,7 @@ export interface ScanEngine {
 }
 ```
 
-- `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` / `rfidEngine.ts` がそれぞれ `ScanEngine` を実装する。`ScanPage.ts` はモードに対応するエンジンの `scan()` を呼んで、結果を一覧に足すだけ（モード別の分岐を画面に書かない）。
+- `barcodeEngine.ts` / `qrEngine.ts` / `ocrEngine.ts` / `rfidEngine.ts` がそれぞれ `ScanEngine` を実装する。`useScanPage()` はモードに対応するエンジンの `scan()` を呼んで、結果を一覧に足すだけ（モード別の分岐を画面に書かない）。
 - **エンジンはデバイスを呼ぶだけ**にする。エンジンの役目はモードごとの後処理（OCR の空白・改行の整理、バーコード種類名の統一、RFID の重複まとめなど）で、カメラか外部機器かは `getDevice(mode)` が決める（12.8）。
 
 ```ts
@@ -1382,7 +1428,7 @@ RFID も**同じ読み取り画面のモードの 1 つ**として扱う（別�
 
 ### 12.7 紐づけ画面（読み取った値を ○○ID に紐づける）
 
-読み取ったタグやコードを、業務の ID（顧客ID・資産ID など、**○○ の部分は業務ごとに変わる**）に紐づけて登録する画面。読み取り画面と同じく**全業務共通の 1 画面**（`pages/link/LinkPage`、ルート `link`）にし、業務ごとの違いはパラメータと「紐づけ処理の登録」で吸収する。
+読み取ったタグやコードを、業務の ID（顧客ID・資産ID など、**○○ の部分は業務ごとに変わる**）に紐づけて登録する画面。読み取り画面と同じく**全業務共通の 1 画面**（`features/link/pages/index.vue`、ルート `link`）にし、業務ごとの違いはパラメータと「紐づけ処理の登録」で吸収する。
 
 **流れ**
 
@@ -1451,7 +1497,7 @@ registerLinkHandler('customer', {
 読み取りに使う機器は 2 種類ある。**端末カメラ**と、**付属機器**（業務用ハンディ端末の読み取り部や外付けリーダー。コード上の種類名は `external`）。**どちらもメーカーが Android 用 SDK を `.aar` で提供**し、1 アプリだけで使う（ユーザー判断 2026-12-17）。どちらを使ってもエンジン・画面が変わらないよう、間に「デバイス」層を置く。
 
 ```
-ScanPage.ts ──▶ engines/（モード別：barcode / qr / ocr / rfid）
+useScanPage() ──▶ engines/（モード別：barcode / qr / ocr / rfid）
                     │ getDevice(mode)
                     ▼
                devices/（機器別）
@@ -1626,7 +1672,7 @@ public class MainActivity extends BridgeActivity {
 
 **読み取り画面との関係**
 
-- 画面に入ったら `device.open()`、離れるとき（キャンセル・確定・戻る）は必ず `device.close()`。RFID の読み取り中なら `stop()` してから閉じる。どちらも `ScanPage.ts` の `onMounted`／`onBeforeUnmount` で行う。
+- 画面に入ったら `device.open()`、離れるとき（キャンセル・確定・戻る）は必ず `device.close()`。RFID の読み取り中なら `stop()` してから閉じる。どちらも `composables/useScanPage.ts` の `onMounted`／`onBeforeUnmount` で行う。
 - 外部機器は**本体のトリガーキーでも読める**。読み取り画面が開いている間は `onTrigger()` を購読し、トリガーキーで読んだ値もフッターの「読み取り」と同じく一覧に追加する。画面を離れたら購読を解除する（他の画面ではトリガーキーで何も起きない）。
 - カメラは「読み取り」を押したときだけプラグインの読み取り画面が開く（12.3 のとおり、アプリの画面にはプレビューを置かない）。
 - **現段階の実装**: Capacitor 8 と `ExternalReader` の雛形（Android 側の `camera/`・`device/` アダプター、TS 側）は導入済み。`.aar` は未配置で、どちらのアダプターも `isAvailable()` が false を返すため、Android アプリでもカメラ・付属機器は使えない扱い（読み取り画面は「読み取り機器が使えません」）。SDK が届くまで Android で読み取りを試すときは `VITE_SCAN_DEVICE=mock` でビルドする（手順は README の「Android ビルド」）。
@@ -1641,12 +1687,12 @@ public class MainActivity extends BridgeActivity {
 - 業務ロジック（業務 API）の中では**通信用メソッドを呼び出すだけ**にする。URL 組み立てや `fetch` を業務ロジックに書かない。
 - 通信用メソッドの呼び出しは、**業務共通の通信ロジック `callApi()`** で包む。ローディング表示、エラー通知、結果の型を全業務で揃えるため。
 - 通信用メソッドは将来 orval で自動生成するクライアントに置き換える前提。**このプロジェクトではまだ orval を導入せず**、同じ形（`getCustomers(params)` → `Promise<{ data, status }>`）の仮実装をモックデータで置く。
-- 画面 `.ts` とストアは通信用メソッドを import しない。業務 API を呼ぶのは画面 `.ts` で、結果をストアにセットする。
+- 画面ロジック（`useXxxPage()`）とストアは通信用メソッドを import しない。業務 API を呼ぶのは画面ロジック（`useXxxPage()`）で、結果をストアにセットする。
 
 ### 13.2 呼び出しの層
 
 ```
-画面 .ts（useXxxPage）= 画面ロジック       … 入力チェック・活性判定。結果を業務ストアにセット
+画面ロジック（composables/useXxxPage.ts）       … 入力チェック・活性判定。結果を業務ストアにセット
   ↓ 画面用の型（Input / View）だけを扱う          （業務ストア = データ置き場。通信しない）
 業務 API（features/<業務>/api.ts）= 業務ロジック … 条件 → リクエスト、レスポンス → 画面用の型 の変換
   ↓ callApi(() => 通信用メソッド(...))
@@ -1657,7 +1703,7 @@ public class MainActivity extends BridgeActivity {
 
 | 層 | import してよいもの |
 | --- | --- |
-| 画面 `.ts` | 業務ストア、業務 API、`features/<業務>/types.ts` |
+| 画面ロジック（`useXxxPage()`）| 業務ストア、業務 API、`features/<業務>/types.ts` |
 | 業務ストア | `types.ts` だけ（業務 API も通信も呼ばない） |
 | 業務 API | `callApi`、通信用メソッド、通信用の型、`types.ts` |
 | `callApi` | 通信用メソッドには依存しない（全業務共通） |
@@ -1693,7 +1739,7 @@ export async function getCustomers(params: GetCustomersParams) {
 
 業務 API から通信用メソッドを呼ぶときの共通入口。
 
-- 通信中は共通の通信中フラグ（`useApiStatus`）を立てる → `PageLayout` のプログレスバーに反映
+- 通信中は共通の通信中フラグ（`useApiStatus`）を立てる → `MainLayout` のプログレスバーに反映
 - `ApiError` を受けたらメッセージを決めて `BaseSnackbar` で通知（ステータス別の文言はここで一元管理）
 - 結果は例外ではなく `{ ok: true, data }` / `{ ok: false, error }` で返す → 呼び出し側は `if (!result.ok) return` だけで済む
 - 通知を出したくない呼び出しは `callApi(fn, { notify: false })`
@@ -1777,7 +1823,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 
 - `npm run type-check`（vue-tsc）と `npm run lint` が通ることを PR の条件にする。
 - 実 API ができるまでは `api/client/` の仮実装（モックデータ）で画面を作る（13.3）。
-- 画面 `.ts` の単体テストは Vitest（必要になった時点で導入）。
+- 画面ロジック（`useXxxPage()`）の単体テストは Vitest（必要になった時点で導入）。
 - コードを足したら TSDoc も書き、`npm run docs:check` が通ることを PR の条件にする（16 章）。
 
 ---
@@ -1797,12 +1843,19 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 - バーコード・QR・OCR・RFID の読み取りは共通の読み取り画面 1 つ。呼び出し元のパラメータ（使えるモード・複数件か・結果の受け取り先）で切り替える。画面にプレビューは置かず、「読み取り」ボタンで読み取るたびに結果が一覧に追加され、「確定」で呼び出し元の入力項目に返す。RFID は押して開始／停止の連続読み取りで、重複はまとめ、出力設定は任意。読み取り処理はモード別の `.ts`（当面は仮実装）。
 - 読み取りに使う機器は端末カメラか外部機器。エンジンの下にデバイス層（`ScanDevice`）を置き、モードごとに優先順の設定で選ぶ。外部機器はメーカー SDK（`.aar`）を自作 Capacitor プラグイン `ExternalReader` で包んで呼ぶ（当面は仮実装）。
 - 読み取った値を ○○ID（業務ごとに変わる）に紐づける共通の紐づけ画面を置く。読み取り画面から「紐づけへ」で進み、業務ごとの ID 確認・登録処理は `LinkHandler` として登録する。
-- フッターは共通部品 `PageFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
+- フッターは共通部品 `MainFooter` 1 つを全画面で使い、画面ごとに定義配列で中身を変える。項目はアイコンで画面遷移（nav）、ボトムシートでメニュー表示（sheet）、ボタン（action）の 3 種類。
 - フッターはアイコン主体（アイコン＋小ラベル、均等幅）で、並べるのは最大 5 個。
 
 - App 画面はアプリ名と開始ボタンのみ。押下でメニュー（Home）へ遷移する（ログイン等は置かない）。
 - 通信は業務共通ロジック（`callApi`）を経由し、業務ロジック内では通信用メソッドを呼び出すだけにする。orval は今は導入しない（通信用メソッドは仮実装）。
 - 各関数・型・コンポーネントには厚めの日本語 TSDoc を書き、コメントから仕様書を生成する（TypeDoc＋vue-docgen-api。16 章）。
+
+決定（2026-12-21 確認）:
+
+- 画面まわりの構成は `layouts/MainLayout/`・`components/ui/`・`features/<業務>/` の 3 つにする（2 章）。ページは `features/<業務>/pages/<画面>/index.vue`（顧客のように画面が複数ある業務は `pages/search/index.vue` のように画面ごとのフォルダ）。業務に属さない画面（start / home / scan / link）も `features/` に置く。
+- ページは `MainLayout`（header / main / footer）で包み、main に UI 部品（`components/ui/`）と業務の部品（`features/<業務>/components/`）を並べる（4 章）。
+- 画面のスクリプトは `features/<業務>/composables/useXxxPage.ts` に切り出す（画面と同名の `.ts` に置く決まりはやめた。5 章）。
+- 値はページが持ち、部品には `v-model`（`defineModel`）で渡す。部品は props を直接書き換えず、値・判定ロジックを持たない。値の変化への反応は `useXxxPage()` の `watch`、emit は「押した」などの操作だけ。押したらすぐ遷移するものは emit → `router.push`、選んでから確定するものは `v-model` ＋確定時に遷移（6.5）。
 
 未決:
 
@@ -1841,7 +1894,7 @@ function toListItemView(dto: CustomerDto): CustomerListItemView {
 | interface・type | 宣言の直前とプロパティごと | 型の役割。プロパティごとに 1 行（単位・形式・未入力時の値など）。既定値は `@defaultValue` |
 | export する定数 | 宣言の直前 | 何の値か、変えるとどうなるか |
 | クラス | クラス・コンストラクター・メソッド・getter ごと | 関数と同じ |
-| Vue コンポーネント | `<script setup>` の**先頭**（import より前）の `/** */` | 何の部品か、どこで使うか、ロジックの置き場所（`Xxx.ts` の `useXxx`）。使い方の例があれば `@example` |
+| Vue コンポーネント | `<script setup>` の**先頭**（import より前）の `/** */` | 何の部品か、どこで使うか、ロジックの置き場所（`composables/useXxxPage.ts` の `useXxxPage`）。使い方の例があれば `@example` |
 | props | `defineProps<{ ... }>()` の各項目（Props 型を `.ts` に置くときは interface 側） | 1 行の説明。既定値は `withDefaults` から自動で拾う |
 | emits | `defineEmits<{ ... }>()` の各項目 | いつ通知するか、引数は何か |
 | v-model | `defineModel` の直前の `/** */` | `v-model: 何の値か` |

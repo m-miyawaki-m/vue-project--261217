@@ -5,12 +5,12 @@
 **前提**: handler があり、値が 1 件以上ある。
 
 **関係する関数**
-- `useLinkPage().onRemove`（`src/pages/link/LinkPage.ts`）
+- `useLinkPage().onRemove`（`src/features/link/composables/useLinkPage.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>LinkPage.vue
+  participant V as 画面<br>link/pages
   participant L as 画面ロジック<br>useLinkPage()
 
   U->>V: 行の削除アイコン

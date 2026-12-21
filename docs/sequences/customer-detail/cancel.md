@@ -5,7 +5,7 @@
 **前提**: 編集モード。
 
 **関係する関数**
-- `useCustomerDetailPage().onCancel` / `backToView`（`src/features/customer/detail/CustomerDetailPage.ts`）
+- `useCustomerDetailPage().onCancel` / `backToView`（`src/features/customer/composables/useCustomerDetailPage.ts`）
 - `useConfirm()`（[共通: 確認ダイアログ](../common/confirm-dialog.md)）
 
 ```mermaid
@@ -14,7 +14,7 @@ sequenceDiagram
   participant PF as フッター
   participant L as 画面ロジック<br>useCustomerDetailPage()
   participant N as 通知<br>確認ダイアログ
-  participant V as 画面<br>CustomerDetailPage.vue
+  participant V as 画面<br>customer/pages/detail
 
   U->>PF: 「キャンセル」を押す
   PF->>L: onCancel()

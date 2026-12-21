@@ -5,13 +5,13 @@
 **前提**: 呼び出し元が 2 つ以上のモードを渡している。読み取り中（`busy`）は切替が無効。
 
 **関係する関数**
-- `useScanDevice()` の `watch(mode)` → `select` / `release`（`src/pages/scan/useScanDevice.ts`）
+- `useScanDevice()` の `watch(mode)` → `select` / `release`（`src/features/scan/composables/useScanDevice.ts`）
 - 算出 `multiple`・`footerItems`（`buildFooter()`・`scanButtonOf()`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant V as 画面<br>ScanPage.vue
+  participant V as 画面<br>scan/pages
   participant L as 画面ロジック<br>useScanPage()
   participant D as useScanDevice
   participant GD as getDevice

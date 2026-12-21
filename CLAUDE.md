@@ -21,8 +21,9 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 - Android（Capacitor 8）: `npm run android:sync`（web ビルド→`cap sync android`）、`npm run android:apk`（＋ `./gradlew assembleDebug`）。JDK 21・Android SDK 36 が必要（README「Android ビルド」）
 
 ## Code Style
-- **REQUIRED**: 画面 `Xxx.vue` と同名の `Xxx.ts` に分け、ロジックは `useXxx()` に書く（方針書 5 章）
-- **REQUIRED**: 画面から `v-btn` 等を直接使わず `components/base/` の `Base〜` を使う（方針書 8 章）
+- **REQUIRED**: ページは `features/<業務>/pages/<画面>/index.vue`（画面が 1 つの業務は `pages/index.vue`）。`MainLayout` で包み、テンプレートと `useXxxPage()` の呼び出しだけを書く。ロジックは `features/<業務>/composables/useXxxPage.ts` に書く（方針書 2 章・5 章）
+- **REQUIRED**: 業務の部品は `features/<業務>/components/` に置く。値はページ（`useXxxPage()`）が持ち、部品には `v-model`（部品側は `defineModel`）で渡す。部品は props を直接書き換えず、値・判定ロジックを持たない。emit は操作（カードを押した等）を知らせるときだけ（方針書 6.5）
+- **REQUIRED**: 画面から `v-btn` 等を直接使わず `components/ui/` の `Base〜` を使う（方針書 8 章）
 - **REQUIRED**: ストアはデータ置き場（state・setter・reset）のみ。通信・型変換は `features/<業務>/api.ts`（方針書 6 章、13 章）
 - **REQUIRED**: 関数は 50 行以内、ファイルは 300 行以内を目安に分割（コメント行は数えない）
 - **REQUIRED**: すべての関数・型・ストア・composable・コンポーネント（props / emits / slots / v-model）、および `useXxx()`・ストアの中の状態・算出値・関数・watch / onMounted などに日本語の TSDoc を厚めに書く。書き方は方針書 16 章と `.claude/rules/documentation.md`
@@ -36,11 +37,10 @@ Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最�
 4. **マージに人の承認は不要**: ビルドが通り、自分でレビュー（`/review`）して問題がなければ、PR を作った Claude がそのままマージしてよい（.claude/rules/git-workflow.md）
 
 ## Directory Structure
-- `src/layouts/` PageLayout・PageFooter（全画面共通）
-- `src/components/base/` Vuetify のラッパー部品（Base〜）、`src/components/` CardList・AppNotifier
-- `src/pages/` 業務に属さない画面（start / home / scan / link）。各フォルダの `routes.ts` でルート定義
-- `src/features/<業務>/` 業務単位（types / api / store / link / routes / 画面）
-- `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify、rules）
+- `src/layouts/MainLayout/` 全画面共通のレイアウト（MainLayout = header / main / footer、MainHeader・MainFooter）
+- `src/components/ui/` 全業務共通の UI 部品（Vuetify のラッパー Base〜・CardList・AppNotifier）
+- `src/features/<業務>/` 業務単位。`pages/`（ページ＝index.vue）・`components/`（業務の部品）・`composables/`（useXxxPage）と types / api / store / link / routes。業務に属さない画面（start / home / scan / link）も同じ形で `features/` に置く
+- `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify=通知・確認、navigation=離脱確認、rules）
 - `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
 - `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方）
 - `docs/plans/` 実装計画（`/plan` の出力先）

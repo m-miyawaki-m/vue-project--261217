@@ -12,7 +12,7 @@
 sequenceDiagram
   actor U as ユーザー
   participant R as ルーター
-  participant V as 画面<br>CustomerSearchPage.vue
+  participant V as 画面<br>customer/pages/search
   participant L as 画面ロジック<br>useCustomerSearchPage()
   participant SC as useScanResult
   participant SS as ストア<br>useScanStore

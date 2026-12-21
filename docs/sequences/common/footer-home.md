@@ -2,16 +2,16 @@
 
 **概要**: 一覧・詳細・検索のフッター左端の「ホーム」（`homeItem`）。kind = nav で Home へ移る。
 
-**前提**: 画面の `footerItems` に `homeItem`（`src/layouts/footerPresets.ts`）が入っている。
+**前提**: 画面の `footerItems` に `homeItem`（`src/layouts/MainLayout/footerPresets.ts`）が入っている。
 
 **関係する関数**
-- `homeItem`（`src/layouts/footerPresets.ts`）、`usePageFooter().onItemClick`
+- `homeItem`（`src/layouts/MainLayout/footerPresets.ts`）、`useMainFooter().onItemClick`
 - `installFeatureReset` の `beforeEach`（`src/router/featureReset.ts`）
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
-  participant PF as フッター<br>usePageFooter()
+  participant PF as フッター<br>useMainFooter()
   participant R as ルーター
   participant FR as featureReset<br>beforeEach
   participant S as 業務のストア

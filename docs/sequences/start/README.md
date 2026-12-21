@@ -1,6 +1,6 @@
 # App（最初の画面）のイベント
 
-画面: `src/pages/start/AppStartPage.vue` ／ ロジック: `AppStartPage.ts` の `useAppStartPage()` ／ ルート: `start`（`/`）
+画面: `src/features/start/pages/index.vue` ／ ロジック: `composables/useAppStartPage.ts` の `useAppStartPage()` ／ ルート: `start`（`/`）
 
 | イベント | ファイル |
 | --- | --- |

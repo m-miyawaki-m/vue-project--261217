@@ -13,7 +13,7 @@ sequenceDiagram
   actor U as ユーザー
   participant PF as フッター
   participant L as 画面ロジック<br>useCustomerDetailPage()
-  participant V as 画面<br>CustomerDetailPage.vue
+  participant V as 画面<br>customer/pages/detail
 
   U->>PF: 「編集」を押す
   PF->>L: onEdit()

@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 import type { RouteRecordRaw } from 'vue-router'
-import { startRoutes } from '@/pages/start/routes'
-import { homeRoutes } from '@/pages/home/routes'
-import { scanRoutes } from '@/pages/scan/routes'
-import { linkRoutes } from '@/pages/link/routes'
+import { startRoutes } from '@/features/start/routes'
+import { homeRoutes } from '@/features/home/routes'
+import { scanRoutes } from '@/features/scan/routes'
+import { linkRoutes } from '@/features/link/routes'
 import { customerRoutes } from '@/features/customer/routes'
 
 /**
