@@ -18,7 +18,7 @@
 1. 画面は `features/<業務>/pages/<画面>/index.vue`（テンプレートと呼び出しだけ）と `features/<業務>/composables/useXxxPage.ts`（ロジック）の 2 ファイルに分ける（2 章・5 章）
 2. 画面は `MainLayout` でラップし、`#header`（MainHeader）・main・`#footer`（FooterHome / FooterNav / FooterAction / FooterSheet）に部品を並べる（4 章）
 3. ボタン・入力欄などは `components/ui/` の `Base〜` を使い、`v-btn` 等を直接書かない（8 章）。業務の部品は `features/<業務>/components/` に作り、値は `v-model` で受け取る（6.5）
-4. 通信は `features/<業務>/api.ts` の関数を呼ぶだけ。ストアは値を置くだけ（6 章・13 章）
+4. 通信は `features/<業務>/api.ts`（業務 API）の関数を呼ぶだけ。業務 API の結果は通信用の型のままストアに置き、画面に出す形への変換は画面ロジック（`useXxxPage()`）で行う（5.3・6 章・13 章）
 5. 型・関数・props などすべてに日本語の TSDoc を書く（16 章）
 
 **終わりの条件**: `npm run build` と `npm run docs:check` が通り、画面を実際に操作して確かめたこと（7 章のチェックリスト）。
@@ -52,9 +52,11 @@ Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う�
 ```
 画面 pages/<画面>/index.vue … テンプレートだけ（MainLayout・Base〜部品・業務の部品・CardList）
   └ 画面ロジック composables/useXxxPage.ts … 入力チェック、遷移、ストアへの出し入れ、フッターの部品から呼ぶ関数
-      ├ ストア features/<業務>/store.ts   … 値の置き場所（state・setter・reset）だけ
-      └ 業務 API features/<業務>/api.ts   … callApi で包んで通信し、Input/View ⇔ 通信用の型を変換
-          └ 通信用メソッド api/client/<業務>.ts … 今はモック。将来 orval の生成物に置き換え
+      │                                         Input → リクエスト、ストアのレスポンス → View の変換もここ
+      ├ 変換 features/<業務>/converters.ts … 同じ業務の複数の画面で使う変換（純粋な関数）
+      ├ ストア features/<業務>/store.ts   … 値の置き場所（state・setter・reset）だけ。レスポンスは通信用の型のまま
+      └ 業務 API features/<業務>/api.ts   … 通信用メソッドを callApi で包んで呼ぶ（複数の呼び出しのまとめ）。変換しない
+          └ 通信用メソッド api/client/<業務>.ts … orval の生成クライアント（今はモック）
 ```
 
 | 置くもの | 場所 | 名前の例 |
@@ -62,6 +64,7 @@ Claude に頼むときは `/new-screen <作りたい画面の説明>` を使う�
 | 画面の入力の型 | `features/<業務>/types.ts` | `OrderSearchInput`（初期値は `createOrderSearchInput()`） |
 | 画面の表示の型 | `features/<業務>/types.ts` | `OrderListItemView` `OrderDetailView` |
 | 通信用の型 | `api/client/model.ts` | `OrderDto` `GetOrdersParams` `OrderListResponse` |
+| 画面に共通の変換 | `features/<業務>/converters.ts` | `toListItemView(dto)` `toDetailView(dto)` |
 | ルート name / URL | `features/<業務>/routes.ts` | `order-search` / `/order/search` |
 | 業務の部品 | `features/<業務>/components/` | `features/customer/components/CustomerDetailItem.vue` |
 
@@ -81,6 +84,7 @@ src/api/client/order.ts           … 通信用メソッド（モック。4.2）
 src/features/order/
 ├─ types.ts                       … Input / View（4.3）
 ├─ api.ts                         … 業務 API（4.4）
+├─ converters.ts                  … レスポンス → View の変換（一覧・詳細で共通。4.4）
 ├─ store.ts                       … useOrderStore（4.5）
 ├─ routes.ts                      … 3 ルート（4.6）
 ├─ index.ts                       … 業務の登録（4.7）
@@ -96,7 +100,7 @@ src/features/order/
 └─ components/                   … この業務だけで使う部品（必要なときだけ）
 ```
 
-作る順番は **型 → 通信用メソッド → 業務 API → ストア → ルート・登録 → 画面**。下の層から作ると、画面を書くときに型エラーで迷わない。
+作る順番は **型 → 通信用メソッド → 業務 API・変換 → ストア → ルート・登録 → 画面**。下の層から作ると、画面を書くときに型エラーで迷わない。
 
 ### 2.2 登録（3 か所に 1 行ずつ）
 
@@ -150,7 +154,7 @@ URL のパラメータ（`/order/:orderNo`）は `props: true` にして、画�
 
 1. **型**: `features/customer/types.ts` に表示の型（`CustomerVisitView` など）を足す。入力があれば `CustomerVisitInput` と `createCustomerVisitInput()` も
 2. **通信**: `api/client/model.ts` に通信用の型、`api/client/customer.ts` に通信用メソッド（モック）を足す
-3. **業務 API**: `features/customer/api.ts` に `getCustomerVisits(id)` などを足す。`callApi` で包み、View に変換して `ApiResult<T>` を返す（4.4 と同じ形）
+3. **業務 API**: `features/customer/api.ts` に `getCustomerVisits(id)` などを足す。`callApi` で包んで、通信用の型のまま `ApiResult<T>` を返す（4.4 と同じ形）。View への変換は画面ロジックで行い、ほかの画面と共通なら `converters.ts` に足す
 4. **ストア（必要なときだけ）**: 画面をまたいで残したい値（検索条件・結果など）だけ `store.ts` に state と setter を足し、**`reset()` にも初期化を足す**。その画面の中だけで使う値は `useXxxPage()` の `ref` で持つ
 5. **ルート**: `features/customer/routes.ts` に 1 件足す。`meta.feature` は `'customer'`、`parent` は戻り先の画面
 6. **画面**: `features/customer/pages/visits/index.vue` と `features/customer/composables/useCustomerVisitsPage.ts` を作る（雛形は 4.8〜4.10 から近いものを選ぶ）
@@ -278,7 +282,7 @@ export async function getOrder(orderNo: string) {
  * 受注業務の画面用の型（方針書 5.3）。
  * - 入力: `<業務><画面>Input`。項目はすべて必須、未入力は '' または null。初期値は `create<型名>()`
  * - 表示: `<業務><単位>View`。readonly、整形済み、未設定は '-'
- * 通信用の型（api/client/model.ts）はここでは使わない。変換は業務 API（api.ts）が行う。
+ * 通信用の型（api/client/model.ts）はここでは使わない。通信用の型 → View の変換は画面ロジック（composables）か converters.ts が行う（方針書 5.3）。
  *
  * @packageDocumentation
  */
@@ -336,12 +340,16 @@ export interface OrderDetailView extends OrderListItemView {
 }
 ```
 
-### 4.4 業務 API（`src/features/order/api.ts`）
+### 4.4 業務 API（`src/features/order/api.ts`）と変換（`src/features/order/converters.ts`）
+
+業務 API は通信用メソッドを `callApi` で包んで呼ぶだけで、型の変換はしない（方針書 13.1）。画面に出す形への変換は画面ロジックが行い、一覧と詳細の両方で使う変換は `converters.ts` に置く（方針書 5.3）。
+
+`features/order/api.ts`
 
 ```ts
 /**
- * 受注業務の業務ロジック（方針書 13.5）。
- * 通信用メソッドを callApi で包んで呼び、画面用の型（Input / View）と通信用の型を変換する。
+ * 受注業務の業務 API（方針書 13.1・13.5）。
+ * 通信用メソッドを callApi で包んで呼ぶ。型の変換はせず、通信用の型のまま返す（変換は画面ロジック）。
  * 画面の状態やストアは触らない（結果をストアに入れるのは画面ロジック composables/useXxxPage.ts）。
  *
  * どの関数も例外を投げず {@link ApiResult} を返す。エラーの通知は callApi が済ませているので、
@@ -351,56 +359,60 @@ export interface OrderDetailView extends OrderListItemView {
  */
 import { callApi, type ApiResult } from '@/shared/api/callApi'
 import { getOrder, getOrders } from '@/api/client/order'
+import type { GetOrdersParams, OrderDto, OrderListResponse } from '@/api/client/model'
+
+/**
+ * 受注を検索する（`GET /orders`）。
+ *
+ * @param params - 検索条件（通信用の型。画面の入力からの変換は画面ロジックが行う）
+ * @returns 応答（`data.items` に条件に合う受注。0 件なら空配列）
+ *
+ * @example
+ * ```ts
+ * const result = await searchOrders(toOrdersParams(condition.value))
+ * if (!result.ok) return
+ * store.setListItems(result.data.items)
+ * ```
+ */
+export async function searchOrders(params: GetOrdersParams): Promise<ApiResult<OrderListResponse>> {
+  return callApi(() => getOrders(params))
+}
+
+/**
+ * 受注を 1 件取得する（`GET /orders/{orderNo}`）。
+ *
+ * @param orderNo - 受注番号
+ * @returns 応答（`data` に受注）。見つからなければ `ok: false`（status 404。通知は callApi が行う）
+ */
+export async function getOrderDetail(orderNo: string): Promise<ApiResult<OrderDto>> {
+  return callApi(() => getOrder(orderNo))
+}
+```
+
+`features/order/converters.ts`
+
+```ts
+/**
+ * 受注業務の変換（通信用の型 → 画面表示用の型。方針書 5.3）。
+ *
+ * 一覧と詳細の両方で使う変換だけをここに置く。1 つの画面だけで使う変換はその画面ロジック（composables）に書く。
+ * 純粋な関数だけにし、通信・ストアは触らない。
+ *
+ * @packageDocumentation
+ */
 import type { OrderDto } from '@/api/client/model'
-import { ORDER_STATUS_OPTIONS, type OrderDetailView, type OrderListItemView, type OrderSearchInput } from './types'
+import { ORDER_STATUS_OPTIONS, type OrderDetailView, type OrderListItemView } from './types'
 
 /** 未設定の値の表示 */
 const NONE = '-'
 
 /**
- * 受注を検索する（一覧カード用の View の配列を返す）。
+ * 受注 → 一覧カード 1 件の View。日付は 'YYYY/MM/DD'、状態は名称、金額は '12,000 円' の形にする。
  *
- * 空文字・null の項目は条件に含めない（undefined にする）。日付は 'YYYY/MM/DD' でも 'YYYY-MM-DD' に揃える。
- *
- * @param cond - 検索画面の入力項目
- * @returns 一覧カード用の View の配列（0 件なら空配列）
- *
- * @example
- * ```ts
- * const result = await searchOrders(condition.value)
- * if (!result.ok) return
- * store.setListItems(result.data)
- * ```
+ * @param dto - 受注（ストアのレスポンス）
+ * @returns 一覧カード 1 件の View（不明な状態コードは '-'）
  */
-export async function searchOrders(cond: OrderSearchInput): Promise<ApiResult<OrderListItemView[]>> {
-  const result = await callApi(() =>
-    getOrders({
-      orderNo: cond.orderNo || undefined,
-      customerName: cond.customerName || undefined,
-      status: cond.status ?? undefined,
-      orderedFrom: cond.orderedFrom ? cond.orderedFrom.replaceAll('/', '-') : undefined,
-    }),
-  )
-  if (!result.ok) return result
-  return { ok: true, data: result.data.items.map(toListItemView) }
-}
-
-/**
- * 受注詳細を取得する。
- *
- * @param orderNo - 受注番号
- * @returns 詳細の View。見つからなければ `ok: false`（status 404。通知は callApi が行う）
- */
-export async function getOrderDetail(orderNo: string): Promise<ApiResult<OrderDetailView>> {
-  const result = await callApi(() => getOrder(orderNo))
-  if (!result.ok) return result
-  return { ok: true, data: { ...toListItemView(result.data), noteText: result.data.note || NONE } }
-}
-
-// ---- 変換（通信用の型 → 画面用の型） ----
-
-/** 受注 → 一覧カード 1 件の View */
-function toListItemView(dto: OrderDto): OrderListItemView {
+export function toListItemView(dto: OrderDto): OrderListItemView {
   return {
     orderNo: dto.orderNo,
     customerName: dto.customerName,
@@ -408,6 +420,16 @@ function toListItemView(dto: OrderDto): OrderListItemView {
     statusLabel: ORDER_STATUS_OPTIONS.find((o) => o.value === dto.status)?.title ?? NONE,
     amountText: `${dto.amount.toLocaleString('ja-JP')} 円`,
   }
+}
+
+/**
+ * 受注 → 詳細の View（一覧カードの項目に備考を足したもの）。
+ *
+ * @param dto - 受注（ストアのレスポンス）
+ * @returns 詳細の View（備考が空なら '-'）
+ */
+export function toDetailView(dto: OrderDto): OrderDetailView {
+  return { ...toListItemView(dto), noteText: dto.note || NONE }
 }
 ```
 
@@ -421,21 +443,22 @@ function toListItemView(dto: OrderDto): OrderListItemView {
  */
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { createOrderSearchInput, type OrderDetailView, type OrderListItemView, type OrderSearchInput } from './types'
+import type { OrderDto } from '@/api/client/model'
+import { createOrderSearchInput, type OrderSearchInput } from './types'
 
 /**
  * 受注業務のストア（方針書 6.2）。データの置き場所だけ: state ＋ 値を入れるだけの setter ＋ reset。
- * 通信・入力チェック・型変換はここに書かない。
+ * 通信・入力チェック・型変換はここに書かない。業務 API の結果は通信用の型（OrderDto）のまま置く（変換は画面ロジック）。
  *
  * 別の業務へ移ると `reset()` が呼ばれて消える（方針書 6.4。登録は index.ts）。
  *
  * @returns ストア。メンバーは次のとおり。
  * - `searchInput` … 検索条件（画面で storeToRefs して v-model に直接使う）
- * - `listItems` … 検索結果（一覧カード）
+ * - `listItems` … 検索結果（レスポンスの受注のまま）
  * - `searched` … 検索済みか（未検索と 0 件を区別する）
- * - `detail` … 表示中の詳細
+ * - `detail` … 表示中の詳細（レスポンスの受注のまま）
  * - `setListItems(items)` … 検索結果を置き、検索済みにする
- * - `setDetail(view)` … 詳細を置く（null で消す）
+ * - `setDetail(dto)` … 詳細を置く（null で消す）
  * - `clearSearchInput()` … 検索条件だけを初期値に戻す（検索画面の「クリア」）
  * - `reset()` … 全項目を初期値に戻す
  */
@@ -443,30 +466,30 @@ export const useOrderStore = defineStore('order', () => {
   // state
   /** 検索条件（画面で storeToRefs して v-model に直接使う） */
   const searchInput = ref<OrderSearchInput>(createOrderSearchInput())
-  /** 検索結果（一覧カード） */
-  const listItems = ref<OrderListItemView[]>([])
+  /** 検索結果（レスポンスの受注のまま） */
+  const listItems = ref<OrderDto[]>([])
   /** 検索済みか（未検索と 0 件を区別する） */
   const searched = ref(false)
-  /** 表示中の詳細 */
-  const detail = ref<OrderDetailView | null>(null)
+  /** 表示中の詳細（レスポンスの受注のまま） */
+  const detail = ref<OrderDto | null>(null)
 
   // setter（値を入れるだけ）
   /**
    * 検索結果を置き、検索済みにする。
    *
-   * @param items - 一覧カード
+   * @param items - 検索結果の受注
    */
-  function setListItems(items: OrderListItemView[]) {
+  function setListItems(items: OrderDto[]) {
     listItems.value = items
     searched.value = true
   }
   /**
    * 詳細を置く。
    *
-   * @param view - 詳細（null で消す）
+   * @param dto - 受注（null で消す）
    */
-  function setDetail(view: OrderDetailView | null) {
-    detail.value = view
+  function setDetail(dto: OrderDto | null) {
+    detail.value = dto
   }
   /** 検索条件だけを初期値に戻す */
   function clearSearchInput() {
@@ -567,18 +590,36 @@ import { storeToRefs } from 'pinia'
 import type { VForm } from 'vuetify/components'
 import { rules, type Rule } from '@/shared/rules'
 import { openScan, useScanResult } from '@/shared/scan/useScan'
+import type { GetOrdersParams } from '@/api/client/model'
 import { searchOrders } from '../api'
 import { useOrderStore } from '../store'
-import { ORDER_STATUS_OPTIONS } from '../types'
+import { ORDER_STATUS_OPTIONS, type OrderSearchInput } from '../types'
 
 /** 受注番号の読み取り結果の受け取り先（`<画面>.<項目>` の形で、アプリ内で一意にする） */
 const SCAN_TARGET = 'order-search.orderNo'
 
 /**
+ * 検索画面の入力 → 検索のリクエスト（この画面だけで使う変換なので画面ロジックに置く。方針書 5.3）。
+ *
+ * 空文字・null の項目は条件に含めない（undefined にする）。日付は 'YYYY/MM/DD' でも 'YYYY-MM-DD' に揃える。
+ *
+ * @param cond - 検索画面の入力項目
+ * @returns 検索のリクエスト
+ */
+function toOrdersParams(cond: OrderSearchInput): GetOrdersParams {
+  return {
+    orderNo: cond.orderNo || undefined,
+    customerName: cond.customerName || undefined,
+    status: cond.status ?? undefined,
+    orderedFrom: cond.orderedFrom ? cond.orderedFrom.replaceAll('/', '-') : undefined,
+  }
+}
+
+/**
  * 受注検索画面のロジック。
  *
  * - 入力条件はストアの Input をそのまま v-model に使う（一覧から戻っても条件が残る。方針書 6.3）。
- * - 「検索」で入力チェックし、OK なら検索して結果をストアに入れ、一覧へ進む。
+ * - 「検索」で入力チェックし、OK なら入力をリクエストに変換して検索し、結果（レスポンスのまま）をストアに入れ、一覧へ進む。
  * - 受注番号は読み取り画面（バーコード／QR）からも入力できる。
  *
  * @returns 表示に使う値と操作。
@@ -624,10 +665,10 @@ export function useOrderSearchPage() {
     const { valid } = await form.value.validate()
     if (!valid) return
     loading.value = true
-    const result = await searchOrders(condition.value)
+    const result = await searchOrders(toOrdersParams(condition.value))
     loading.value = false
     if (!result.ok) return // 失敗の通知は callApi が済ませている
-    store.setListItems(result.data)
+    store.setListItems(result.data.items)
     router.push({ name: 'order-list' })
   }
 
@@ -734,20 +775,22 @@ export const orderListFields: CardField<OrderListItemView>[] = [
  *
  * @packageDocumentation
  */
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useOrderStore } from '../store'
 import type { OrderListItemView } from '../types'
+import { toListItemView } from '../converters'
 import { orderListFields } from '../listFields'
 
 /**
- * 受注一覧画面のロジック。ストアの検索結果をカードで出し、押されたカードの詳細へ進む。
+ * 受注一覧画面のロジック。ストアの検索結果（レスポンス）をカード用の View に変換して出し、押されたカードの詳細へ進む。
  *
  * @remarks
  * 検索結果はストアに入っているので、一覧では通信しない（詳細から戻っても再検索しない）。
  *
  * @returns 表示に使う値と操作。
- * - `rows` … 検索結果（ストアの listItems）
+ * - `rows` … 一覧カード（ストアの listItems を View に変換したもの）
  * - `searched` … 検索済みか（未検索で開かれたときの表示に使う）
  * - `fields` … カードの表示項目（listFields.ts）
  * - `onSelect(item)` … カードが押されたとき。その受注の詳細へ進む
@@ -755,7 +798,12 @@ import { orderListFields } from '../listFields'
 export function useOrderListPage() {
   // 1. 依存
   const router = useRouter()
-  const { listItems: rows, searched } = storeToRefs(useOrderStore())
+  const store = useOrderStore()
+  const { searched } = storeToRefs(store)
+
+  // 3. 算出
+  /** 一覧カード（ストアの検索結果を View に変換。ストアが変われば作り直される） */
+  const rows = computed<OrderListItemView[]>(() => store.listItems.map(toListItemView))
 
   // 4. 関数
   /** カードが押されたら、その受注の詳細へ進む */
@@ -818,6 +866,7 @@ import { computed, onMounted, watch } from 'vue'
 import { getOrderDetail } from '../api'
 import { useOrderStore } from '../store'
 import type { OrderDetailView } from '../types'
+import { toDetailView } from '../converters'
 
 /** 表示する 1 行（項目名: 値） */
 export interface OrderDetailRow {
@@ -844,7 +893,7 @@ function toRows(view: OrderDetailView): OrderDetailRow[] {
 }
 
 /**
- * 受注詳細画面のロジック（表示のみ）。画面を開いたときに詳細を取得してストアに入れる。
+ * 受注詳細画面のロジック（表示のみ）。画面を開いたときに詳細を取得してストアに入れ、ストアのレスポンスを View に変換して出す。
  *
  * 編集が必要になったら、顧客詳細（features/customer/detail）と同じく表示モード⇔編集モードの切り替えにする（方針書 11 章）。
  *
@@ -858,14 +907,16 @@ export function useOrderDetailPage(props: { orderNo: string }) {
   const store = useOrderStore()
 
   // 3. 算出
-  /** ストアの詳細が別の受注のもの（前に開いた受注）なら出さない */
-  const view = computed(() => (store.detail?.orderNo === props.orderNo ? store.detail : null))
+  /** ストアの詳細（レスポンス）を View に変換する。別の受注のもの（前に開いた受注）なら出さない */
+  const view = computed<OrderDetailView | null>(() =>
+    store.detail?.orderNo === props.orderNo ? toDetailView(store.detail) : null,
+  )
   /** 表示する行（読み込み前は空） */
   const rows = computed(() => (view.value ? toRows(view.value) : []))
 
   // 4. 関数
   /**
-   * 受注詳細を読み込んでストアに入れる。
+   * 受注詳細を読み込んで、レスポンスのままストアに入れる。
    *
    * @param orderNo - 受注番号
    */
@@ -1015,7 +1066,7 @@ const { title, saving, onSave } = useXxxPage(props)
 
 - 一覧では通信しない。検索画面が結果をストアに入れ、一覧はそれを `storeToRefs` で出すだけ（詳細から戻っても再検索しない）
 - `searched` が false（再読み込みなどで検索せずに開いた）のときは、0 件ではなく「検索してください」を出す
-- 表示項目の増減・並べ替えは `listFields.ts` の配列だけを変える。値の整形は業務 API の View 変換で済ませる（どうしても画面側でしたいときは `CardField.format`）
+- 表示項目の増減・並べ替えは `listFields.ts` の配列だけを変える。値の整形は View への変換（`converters.ts` の `toListItemView`）で済ませる（どうしても表示の直前でしたいときは `CardField.format`）
 
 ### 5.5 詳細画面: 表示モード⇔編集モード（方針書 11 章）
 
@@ -1106,8 +1157,8 @@ registerLinkHandler('order', { idLabel: '受注番号', verify: verifyOrderNo, s
 - [ ] `MainLayout` でラップし、header は `MainHeader`、フッターは `#footer` に部品（5 個まで、主操作の `primary` は 1 つ）
 - [ ] `v-btn` `v-text-field` などを画面で直接使っていない（`Base〜` を使っている）
 - [ ] 業務の部品は `features/<業務>/components/` にあり、値はページから `v-model` で受け取っている（部品が値・判定ロジックを持っていない）
-- [ ] 通信は業務 API 経由（画面から `api/client/` や `callApi` を直接呼んでいない）。画面で通信用の型（`XxxDto`）を import していない
-- [ ] ストアに通信・変換・入力チェックがない。新しい state を足したら `reset()` にも足した
+- [ ] 通信は業務 API 経由（画面から `api/client/` の関数や `callApi` を直接呼んでいない）。画面ロジックが通信用の型を使うときは `import type` だけ。`.vue` とテンプレートには通信用の型を出さず View を渡している
+- [ ] ストアに通信・変換・入力チェックがない（レスポンスは通信用の型のまま置く）。業務 API に型の変換がない。新しい state を足したら `reset()` にも足した
 - [ ] 別の `features/` を import していない
 - [ ] ルートに `meta.feature`（業務内で同じ値）・`title`・`parent` がある。ケース A は `features/index.ts`・`router/routes.ts` に登録し、メニューにボタンを足した
 - [ ] 関数 50 行・ファイル 300 行の目安を超えていない（コメント行は数えない）

@@ -30,7 +30,7 @@
 | 画面ロジック | `features/<業務>/composables/useXxxPage.ts` の `useXxxPage()` |
 | フッター | ページの `#footer` に並べた部品（`src/layouts/MainLayout/` の FooterHome・FooterNav・FooterAction・FooterSheet＋SheetItem） |
 | ストア | Pinia ストア（`useScanStore` など。データ置き場のみ。顧客は PoC でストアなし） |
-| 業務API | `src/features/<業務>/api.ts`（通信の呼び出しと型変換） |
+| 業務API | `src/features/<業務>/api.ts`（通信用メソッドを callApi で包んで呼ぶ。型変換はしない） |
 | callApi | `src/shared/api/callApi.ts`（通信中表示・エラー通知の共通処理） |
 | 通信メソッド | `src/api/client/`（今は仮実装。300ms 待って固定データを返す） |
 | エンジン／デバイス | `src/shared/scan/engines/`・`src/shared/scan/devices/`（今は `mockDevice` のみ動作） |
