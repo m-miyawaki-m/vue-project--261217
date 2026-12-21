@@ -21,7 +21,7 @@ const { titleField, subtitleField, bodyFields, display, keyOf } = useCardList(pr
 
 <template>
   <!-- 共通部品のため Vuetify 部品を直接使う（方針書 8.3） -->
-  <div v-if="showCount" class="text-body-2 text-medium-emphasis mb-2">{{ items.length }} 件</div>
+  <div v-if="showCount" class="text-body-medium text-medium-emphasis mb-2">{{ items.length }} 件</div>
 
   <v-alert v-if="items.length === 0" type="info" variant="tonal" text="該当するデータがありません" />
 

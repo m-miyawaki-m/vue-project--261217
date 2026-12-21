@@ -1,12 +1,12 @@
 # Project: vue-project--261217
 
 ## Overview
-Vite + Vue 3 + Vuetify 3 で作る Android アプリ風の業務アプリ（最終的に Capacitor 8 でネイティブ化）。
+Vite + Vue 3 + Vuetify 4 で作る Android アプリ風の業務アプリ（最終的に Capacitor 8 でネイティブ化）。
 **設計方針は [docs/architecture.md](docs/architecture.md) が正。実装前に必ず読み、それに従う。**
 
 ## Tech Stack
 - Vite 7 / Vue 3.5（`<script setup lang="ts">`）/ TypeScript 5.9 / vue-tsc
-- Vuetify **3.13 系に固定**（npm の latest は 4 系なので `vuetify@3` を明示）。アイコンは mdi
+- Vuetify **4.4 系**（2026-12-21 に 3.13 から移行。CSS を足さず Vuetify の部品を並べるだけで画面を作る）。文字の大きさは MD3 のクラス（`text-headline-small`・`text-title-medium`・`text-body-medium`・`text-body-small` など。v3 の `text-h5`・`text-subtitle-1`・`text-caption` は使えない）。アイコンは mdi
 - vue-router 4（hash 履歴）/ Pinia 3
 - Capacitor **8.7 系に固定**（`@capacitor/core`・`android`・`cli` のみ。公式プラグインは入れない）
 - ESLint・Prettier・Vitest は**まだ入れていない**（実装がそろった後に導入する予定）

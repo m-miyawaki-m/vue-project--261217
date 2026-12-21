@@ -22,7 +22,7 @@ const { open, onOpen } = useFooterSheet(props)
   <!-- 共通部品のため Vuetify 部品を直接使う（方針書 8.3） -->
   <v-btn class="flex-1-1-0 h-100" variant="text" rounded="0" stacked :disabled="disabled" @click="onOpen">
     <v-icon :icon="icon" size="24" />
-    <span class="text-caption mt-1">{{ label }}</span>
+    <span class="text-body-small mt-1">{{ label }}</span>
   </v-btn>
 
   <v-bottom-sheet v-model="open" max-width="430">

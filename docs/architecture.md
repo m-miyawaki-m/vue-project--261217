@@ -1,10 +1,10 @@
-# 設計方針書（Vue 3 + Vuetify 3 + Vite）
+# 設計方針書（Vue 3 + Vuetify 4 + Vite）
 
 ## 0. 概要（先に結論）
 
 | 項目 | 方針 |
 | --- | --- |
-| 基盤 | Vite + Vue 3（`<script setup lang="ts">`）+ Vuetify 3（3.13 系に固定）+ TypeScript |
+| 基盤 | Vite + Vue 3（`<script setup lang="ts">`）+ Vuetify 4（4.4 系）+ TypeScript |
 | UI 部品 | **Vuetify のコンポーネントのみ**。独自 CSS・他 UI ライブラリは原則禁止（Vuetify のユーティリティクラスで調整） |
 | 画面遷移 | `App（起動画面）→ Home（メニュー）→ 業務（検索 → 一覧 → 詳細）`。vue-router（Capacitor 前提で hash 履歴） |
 | 画面サイズ | スマホ縦画面（幅 360〜430px）を基準に作る。PC で開いても幅 430px に固定して中央表示 |
@@ -28,7 +28,7 @@
 | パッケージ | バージョン | 備考 |
 | --- | --- | --- |
 | vue | ^3.5 | |
-| vuetify | ~3.13 | **注意**: npm の latest は Vuetify 4 系。必ず `vuetify@3` を指定する |
+| vuetify | ~4.4 | 2026-12-21 に 3.13 から移行（ユーザー指示）。スタイルは CSS レイヤー、文字の大きさは MD3 のクラス（`text-headline-small`・`text-title-medium`・`text-body-*`）、ボタンは大文字変換なし |
 | vite | ^7 | |
 | @vitejs/plugin-vue | 最新 | |
 | vite-plugin-vuetify | ^2 | 使用コンポーネントの自動インポート（tree-shaking） |

@@ -899,8 +899,8 @@ const { view, rows } = useOrderDetailPage(props)
       </v-card-item>
       <v-list density="compact">
         <v-list-item v-for="row in rows" :key="row.label">
-          <div class="text-caption text-medium-emphasis">{{ row.label }}</div>
-          <div class="text-body-1 text-pre-wrap">{{ row.value }}</div>
+          <div class="text-body-small text-medium-emphasis">{{ row.label }}</div>
+          <div class="text-body-large text-pre-wrap">{{ row.value }}</div>
         </v-list-item>
       </v-list>
     </v-card>

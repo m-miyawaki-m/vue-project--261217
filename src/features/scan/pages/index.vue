@@ -31,8 +31,8 @@ const {
 
     <BaseButtonToggle v-if="showModeToggle" v-model="mode" :options="modeOptions" :disabled="busy" class="mb-4" />
 
-    <div :class="rfidRunning ? 'text-h5 text-primary mb-1' : 'text-subtitle-1 mb-1'">{{ countText }}</div>
-    <div v-if="deviceLabel" class="text-caption text-medium-emphasis mb-2">{{ deviceLabel }}</div>
+    <div :class="rfidRunning ? 'text-headline-small text-primary mb-1' : 'text-title-medium mb-1'">{{ countText }}</div>
+    <div v-if="deviceLabel" class="text-body-small text-medium-emphasis mb-2">{{ deviceLabel }}</div>
     <v-alert v-if="deviceError" type="error" variant="tonal" density="compact" :text="deviceError" class="mb-2" />
 
     <v-alert v-if="items.length === 0" type="info" variant="tonal" text="「読み取り」を押してください" />
