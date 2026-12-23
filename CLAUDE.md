@@ -47,7 +47,7 @@ Vite + Vue 3 + Vuetify 4 で作る Android アプリ風の業務アプリ（最�
 - `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方、`porting.md` = 画面を別のプロジェクトへ持っていく手順）
 - `docs/plans/` 実装計画（`/plan` の出力先）
 - `docs/sequences/` 画面ごとのイベントシーケンス図（Mermaid、1 イベント 1 ファイル。画面やイベントを変えたら直す）
-- `docs/checklist/` 決定／未決定の TODO チェックリスト（Excel。方針が決まったら状態を直す）
+- `docs/checklist/` TODO チェックリスト（Excel。技術の決めごと＝`スマホアプリ開発TODOチェックリスト.xlsx`、現場運用の検討事項＝`現場運用の検討事項TODOリスト.xlsx`。方針が決まったら状態を直す）
 - `docs/diagrams/` アーキテクチャ図（draw.io。1=全体を UI／ロジック／ネイティブの 3 帯、2=プラグイン、3=ページの構成）
 - `docs/reference/` 仕様書（`npm run docs` の生成物。コミットしない）
 - `scripts/` 仕様書の生成・チェック用スクリプト
