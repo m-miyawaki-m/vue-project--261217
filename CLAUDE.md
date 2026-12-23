@@ -44,7 +44,7 @@ Vite + Vue 3 + Vuetify 4 で作る Android アプリ風の業務アプリ（最�
 - `src/features/<業務>/` 業務単位。`pages/`（ページ＝index.vue）・`components/`（業務の部品）・`composables/`（useXxxPage）と types / api / converters / responseStore・uiStore / link / routes。業務に属さない画面（start / home / scan / link）も同じ形で `features/` に置く
 - `src/shared/` 業務共通ロジック（api=callApi、scan=読み取り、link=紐づけ、notify=通知・確認、navigation=離脱確認、rules）
 - `src/api/client/` 通信用メソッド（今は仮実装。将来 orval 生成物に置き換え）
-- `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方、`porting.md` = 画面を別のプロジェクトへ持っていく手順）
+- `docs/guides/` 作業の手引き（`new-screen.md` = 新しい画面の作り方、`porting.md` = 画面を別のプロジェクトへ持っていく手順、`native-plugin.md` = 自作プラグインの決まりと JS とのやりとり）
 - `docs/plans/` 実装計画（`/plan` の出力先）
 - `docs/sequences/` 画面ごとのイベントシーケンス図（Mermaid、1 イベント 1 ファイル。画面やイベントを変えたら直す）
 - `docs/checklist/` TODO チェックリスト（Excel。技術の決めごと＝`スマホアプリ開発TODOチェックリスト.xlsx`、現場運用の検討事項＝`現場運用の検討事項TODOリスト.xlsx`。方針が決まったら状態を直す）
