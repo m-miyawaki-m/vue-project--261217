@@ -6,6 +6,8 @@ Vite + Vue 3 + Vuetify 4 で作る Android アプリ風の業務アプリ。
 
 新しい画面の作り方: [docs/guides/new-screen.md](docs/guides/new-screen.md)
 
+RFID の基礎と読み書き・制御の注意点: [docs/guides/rfid.md](docs/guides/rfid.md)
+
 ## 動かし方
 
 Node.js 24 系・npm 11 系（`.nvmrc` と `package.json` の `engines` で固定。合わない環境では `npm ci` / `npm install` がエラーで止まる）。
