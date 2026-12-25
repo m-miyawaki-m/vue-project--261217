@@ -60,7 +60,7 @@ export interface ScanRequest {
 export interface ScanItem {
   /** どのモードで読んだか */
   mode: ScanMode
-  /** 読み取った文字列（OCR は認識したテキスト） */
+  /** 読み取った文字列（OCR は認識したテキスト、RFID は空白なし・大文字に揃えた EPC） */
   value: string
   /** バーコードの種類（EAN-13、CODE128、QR、EPC など）。分からなければ省略 */
   format?: string
