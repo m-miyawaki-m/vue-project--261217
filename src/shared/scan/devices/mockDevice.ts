@@ -28,7 +28,7 @@ const SAMPLES: Record<Exclude<ScanMode, 'rfid'>, ScanItem[]> = {
   ],
 }
 
-/** RFID のサンプルタグ（6 枚。ランダムに届く） */
+/** RFID のサンプルタグ（6 枚。ランダムに届く）。空白で区切った値を返す機器を想定し、空白入りにしている（揃えるのはエンジン側） */
 const RFID_TAGS = Array.from({ length: 6 }, (_, i) => `E200 3411 B802 0000 0000 00${String(i + 1).padStart(2, '0')}`)
 
 /** モードごとの次に返すサンプルの番号 */

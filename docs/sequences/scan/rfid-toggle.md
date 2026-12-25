@@ -6,7 +6,7 @@
 
 **関係する関数**
 - `useScanPage().onScan` → `toggleRfid` / `addItem`（`src/features/scan/composables/useScanPage.ts`）
-- `rfidEngine.start` / `stop`（`src/shared/scan/engines/rfidEngine.ts`。`seen` で重複をまとめる）
+- `rfidEngine.start` / `stop`（`src/shared/scan/engines/rfidEngine.ts`。`normalizeEpc` で EPC の表記を揃え、`seen` で重複をまとめる）
 - `device.start` / `stop`（mock は 400ms ごとにランダムなタグを送る）
 
 ```mermaid
@@ -28,6 +28,7 @@ sequenceDiagram
     alt 開始できた
       loop タグが届くたび
         Dev->>E: onItem(item)
+        E->>E: normalizeEpc（空白なし・大文字に揃える）
         alt 初めてのタグ
           E->>L: addItem(item)
           L-->>U: 一覧に追加
